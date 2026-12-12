@@ -81,21 +81,24 @@ def obtener_convocatorias(s, ahora):
         if str(x["idcuadro"]) != "-1" or ahora > limite:
             continue
         bien = x["tipo_bien"] == "B"
+        # El servicio renombró "id" a "id_solicitud_cotizacion" (el mismo valor que la página pasa como id_requerimiento).
+        id_ = x.get("id_solicitud_cotizacion", x.get("id"))
+        eett = bool(re.match(r"EETT", x.get("tipo_tdr") or "", re.I)) if x.get("tipo_tdr") else bien
         descripcion = (x["descripcion"] or x["objeto"] or "").strip()
         activas.append({
-            "id": x["id"],  # único por publicación: una 2da convocatoria trae id nuevo
+            "id": id_,  # único por publicación: una 2da convocatoria trae id nuevo
             "tipo": "Bien" if bien else "Servicio",
-            "doc": "EETT" if bien else "TDR",
+            "doc": "EETT" if eett else "TDR",
             "numero": abs(int(x["nro_solicitud"])),
             "convocatoria": int(x["nro_convocatoria"] or 1),
             "titulo": DESIERTA.sub("", descripcion),
             "desierta": bool(DESIERTA.search(descripcion)),  # la convocatoria anterior no tuvo postores suficientes
-            "dependencia": x.get("dependencia") or "",
+            "dependencia": x.get("dependencia") or "UNIQ",  # el servicio ya no la envía
             "correo": x.get("correo_area_usuaria") or "",
             "fuente": x.get("fuente_financiamiento") or "",
             "plazo_entrega": x.get("plazo_entrega"),
             "limite": limite,
-            "tdr_url": URL_TDR.format(x["id_requerimiento"]) if x.get("tiene_tdr") else None,
+            "tdr_url": URL_TDR.format(x.get("id_requerimiento", id_)) if x.get("tiene_tdr") else None,
         })
     activas.sort(key=lambda c: (c["limite"], c["numero"]))
     return activas

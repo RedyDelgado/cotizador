@@ -676,7 +676,7 @@ def html_fuentes(fuentes):
 # ------------------------------------------------------------------ informe
 
 def construir_informe(ahora, palabras, convs, grupos, fuentes, seguidas=(), zonas=(), completo=True, con_uniq=True,
-                      empleos=None, nota_empleo="", enlaces_empleo=None):
+                      empleos=None, nota_empleo="", enlaces_empleo=None, enlace_telegram=None):
     """convs: cotizaciones UNIQ (None si la fuente falló). grupos: [(frase, [procesos])].
     fuentes: [(nombre, ok, detalle, cobertura)]. seguidas: [(entidad, [procesos])].
     zonas: [(zona, [procesos])] de REGIONES.
@@ -684,6 +684,7 @@ def construir_informe(ahora, palabras, convs, grupos, fuentes, seguidas=(), zona
     si es False, lo ya informado se resume y el correo se mantiene bajo el límite de Gmail.
     con_uniq: False para quien no debe recibir las cotizaciones de la UNIQ (perfil con uniq = no).
     empleos: [(rótulo, [ofertas])] de empleo, o None si el perfil no las pide; nota_empleo: qué se buscó.
+    enlace_telegram: enlace para que el suscriptor vincule su Telegram (None si ya lo tiene o no aplica).
     Devuelve (asunto, texto, html)."""
     if not con_uniq:
         convs = []
@@ -741,6 +742,9 @@ def construir_informe(ahora, palabras, convs, grupos, fuentes, seguidas=(), zona
     cifras += [(len(ofertas), "Ofertas de empleo", False)] if empleos is not None else []
     cuerpo += indicadores(cifras)
     cuerpo += f'<p style="margin:14px 0 0;font-size:14px;line-height:22px;color:{C["cuerpo"]}">{h(frase)}</p>'
+    if enlace_telegram:
+        cuerpo += (f'<p style="margin:10px 0 0;font-size:13px;line-height:20px;color:{C["suave"]}">'
+                   f'¿Quieres este resumen también por Telegram? <a href="{h(enlace_telegram)}">Vincula tu cuenta aquí</a>.</p>')
     cuerpo += "<!--LARGO-->" + html_indice([("Palabras clave", [(mostrar(n), i) for n, i in grupos]),
                                             ("Entidades", [(nombre_propio(n), i) for n, i in seguidas]),
                                             ("Regiones (sin repetir lo anterior)", [(nombre_zona(n), i) for n, i in zonas]),
@@ -803,6 +807,8 @@ def construir_informe(ahora, palabras, convs, grupos, fuentes, seguidas=(), zona
 
     cuerpo = cuerpo.replace("<!--LARGO-->", aviso_largo() if len(cuerpo.encode()) > LIMITE_HTML else "")
     texto = texto_informe(ahora, palabras, convs, grupos, fuentes, frase, seguidas, zonas, completo, con_uniq, empleos)
+    if enlace_telegram:
+        texto += f"\n\nRecibe este resumen también por Telegram: {enlace_telegram}"
     return asunto, texto, envolver(cuerpo, "Informe de oportunidades")
 
 
