@@ -250,6 +250,15 @@ def boton(url, texto, icono="abrir"):
             f'</td></tr></table>')
 
 
+def enlace_web_telegram(enlace):
+    """Alternativa si el enlace t.me no abre la app: Telegram Web con el mismo código (t.me/<bot>?start=<código>)."""
+    m = re.match(r"https://t\.me/([A-Za-z0-9_]+)\?start=([A-Za-z0-9]+)$", enlace or "")
+    if not m:
+        return ""
+    web = f"https://web.telegram.org/k/?tgaddr=tg%3A%2F%2Fresolve%3Fdomain%3D{m.group(1)}%26start%3D{m.group(2)}"
+    return f'¿No se abre? <a href="{h(web)}" style="color:{C["suave"]}">Usa Telegram Web</a>.'
+
+
 def seccion(numero, icono, titulo, nota=""):
     """Encabezado numerado de sección, con regla inferior."""
     return (f'<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="margin:36px 0 14px">'
@@ -735,7 +744,7 @@ def construir_informe(ahora, palabras, convs, grupos, fuentes, seguidas=(), zona
     cuerpo = encabezado(ahora, palabras, [e for e, _ in seguidas], [z for z, _ in zonas])
     if enlace_telegram:  # arriba del todo: un toque abre la app de Telegram y vincula la cuenta
         cuerpo += (boton(enlace_telegram, "Recibir este resumen en Telegram", "abrir")
-                   + f'<div style="margin-top:6px;font-size:12px;line-height:18px;color:{C["suave"]}">Un toque y listo: se abre Telegram y vinculas tu cuenta.</div>')
+                   + f'<div style="margin-top:6px;font-size:12px;line-height:18px;color:{C["suave"]}">Un toque y listo: se abre Telegram y vinculas tu cuenta. ' + enlace_web_telegram(enlace_telegram) + '</div>')
     cuerpo += aviso_fuentes(fuentes)
     cuerpo += seccion(next(numero), "s_resumen", "Resumen ejecutivo")
     cifras = ([(len(todos), "Coincidencias", False)] if palabras else [])
