@@ -128,6 +128,7 @@ class BillingTest extends TestCase
         $this->artisan('telegram:poll --once')->assertSuccessful();
 
         $this->assertSame('777111', $s->fresh()->telegram_chat_id);
+        $this->assertTrue($s->fresh()->send_now); // vigente: su primer resumen sale solo
         $this->assertSame(13, Cache::get('telegram_offset'));
         Http::assertSent(fn ($r) => str_contains($r->url(), 'sendMessage') && $r['chat_id'] === 999 && str_contains($r['text'], 'no es válido'));
         Http::assertSent(fn ($r) => str_contains($r->url(), 'sendMessage') && $r['chat_id'] === 777111 && str_contains($r['text'], 'vigente hasta el 30/11/2026'));

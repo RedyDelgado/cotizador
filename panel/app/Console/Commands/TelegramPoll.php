@@ -48,8 +48,11 @@ class TelegramPoll extends Command
 
                 return;
             }
-            $subscriber->update(['telegram_chat_id' => (string) $chatId]);
+            // Todo automático: al vincular, si el servicio está vigente, su primer resumen sale en minutos (sin que nadie haga nada).
+            $active = $subscriber->paid_until && $subscriber->paid_until->gte(today()) && ! $subscriber->paused;
+            $subscriber->update(['telegram_chat_id' => (string) $chatId] + ($active ? ['send_now' => true] : []));
             $telegram->send($chatId, '<b>Listo, '.e($subscriber->name).'.</b> Recibirás aquí el resumen diario de oportunidades de NEOESTADO. '
+                .($active ? 'Tu primer resumen llega en unos minutos. ' : '')
                 .'Escribe /estado para ver hasta cuándo tienes el servicio.');
 
             return;
