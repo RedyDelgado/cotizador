@@ -3,6 +3,7 @@
 namespace App\Http\Resources;
 
 use App\Models\Subscriber;
+use App\Services\Telegram;
 use Illuminate\Http\Request;
 use Illuminate\Http\Resources\Json\JsonResource;
 
@@ -32,6 +33,8 @@ class BotProfileResource extends JsonResource
             'empleo_sueldo_min' => $this->job_min_salary ? (string) $this->job_min_salary : '',
             'completo' => $this->full_report ? 'si' : 'no',
             'telegram' => $this->telegram_chat_id,
+            // Sin Telegram vinculado: el informe lleva este enlace en la cabecera para vincularlo con un toque.
+            'telegram_enlace' => $this->telegram_chat_id || ! $this->telegram_link_code ? null : app(Telegram::class)->linkFor($this->telegram_link_code),
             'vence' => $this->paid_until?->toDateString(),
         ], fn ($v) => $v !== null && $v !== '');
     }

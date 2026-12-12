@@ -732,7 +732,11 @@ def construir_informe(ahora, palabras, convs, grupos, fuentes, seguidas=(), zona
     frase = " ".join(partes)
 
     numero = iter(range(1, 10))  # las secciones opcionales no dejan huecos en la numeración
-    cuerpo = encabezado(ahora, palabras, [e for e, _ in seguidas], [z for z, _ in zonas]) + aviso_fuentes(fuentes)
+    cuerpo = encabezado(ahora, palabras, [e for e, _ in seguidas], [z for z, _ in zonas])
+    if enlace_telegram:  # arriba del todo: un toque abre la app de Telegram y vincula la cuenta
+        cuerpo += (boton(enlace_telegram, "Recibir este resumen en Telegram", "abrir")
+                   + f'<div style="margin-top:6px;font-size:12px;line-height:18px;color:{C["suave"]}">Un toque y listo: se abre Telegram y vinculas tu cuenta.</div>')
+    cuerpo += aviso_fuentes(fuentes)
     cuerpo += seccion(next(numero), "s_resumen", "Resumen ejecutivo")
     cifras = ([(len(todos), "Coincidencias", False)] if palabras else [])
     cifras += [(len(en_entidades) + len(en_zonas), "Entidades y regiones", False)] if (seguidas or zonas) else []
@@ -742,9 +746,7 @@ def construir_informe(ahora, palabras, convs, grupos, fuentes, seguidas=(), zona
     cifras += [(len(ofertas), "Ofertas de empleo", False)] if empleos is not None else []
     cuerpo += indicadores(cifras)
     cuerpo += f'<p style="margin:14px 0 0;font-size:14px;line-height:22px;color:{C["cuerpo"]}">{h(frase)}</p>'
-    if enlace_telegram:
-        cuerpo += (f'<p style="margin:10px 0 0;font-size:13px;line-height:20px;color:{C["suave"]}">'
-                   f'¿Quieres este resumen también por Telegram? <a href="{h(enlace_telegram)}">Vincula tu cuenta aquí</a>.</p>')
+
     cuerpo += "<!--LARGO-->" + html_indice([("Palabras clave", [(mostrar(n), i) for n, i in grupos]),
                                             ("Entidades", [(nombre_propio(n), i) for n, i in seguidas]),
                                             ("Regiones (sin repetir lo anterior)", [(nombre_zona(n), i) for n, i in zonas]),

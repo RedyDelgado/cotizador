@@ -44,6 +44,19 @@ class BotApiTest extends TestCase
             ]);
     }
 
+    public function test_unlinked_subscriber_gets_the_telegram_link_for_the_report_header(): void
+    {
+        config(['panel.telegram.username' => 'neo_bot']);
+        $s = Subscriber::create(['name' => 'Ana', 'emails' => ['a@example.com'], 'keywords' => ['x'], 'paid_until' => today()->addDay()]);
+        Sanctum::actingAs(User::factory()->create(), ['bot']);
+
+        $this->getJson('/api/bot/profiles')
+            ->assertJsonPath('data.0.telegram_enlace', 'https://t.me/neo_bot?start='.$s->telegram_link_code);
+
+        $s->update(['telegram_chat_id' => '4242']);
+        $this->getJson('/api/bot/profiles')->assertJsonMissingPath('data.0.telegram_enlace');
+    }
+
     public function test_renaming_keeps_the_bot_state_key(): void
     {
         $s = Subscriber::create(['name' => 'Ana', 'emails' => ['a@example.com'], 'keywords' => ['x'], 'paid_until' => today()->addDay()]);
