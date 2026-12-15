@@ -20,6 +20,7 @@ class SubscriberWebTest extends TestCase
 
     public function test_admin_can_log_in_and_out(): void
     {
+        config(['panel.app.google_client_ids' => []]);
         User::factory()->create(['email' => 'admin@example.com', 'password' => 'secreto-largo']);
 
         $this->post('/login', ['email' => 'admin@example.com', 'password' => 'mala'])->assertSessionHasErrors('email');
@@ -40,7 +41,8 @@ class SubscriberWebTest extends TestCase
             ->push($claims('admin@example.com')),
         ]);
 
-        $this->get('/login')->assertOk()->assertSee('accounts.google.com/gsi/client', false)->assertSee('web-client');
+        $this->get('/login')->assertOk()->assertSee('accounts.google.com/gsi/client', false)->assertSee('web-client')->assertDontSee('Contraseña');
+        $this->post('/login', ['email' => 'admin@example.com', 'password' => 'password'])->assertNotFound();
         $this->post('/login/google', ['credential' => 'x'])->assertRedirect('/login')->assertSessionHasErrors('email');
         $this->post('/login/google', ['credential' => 'x'])->assertSessionHasErrors(['email' => 'Esa cuenta de Google no tiene acceso al panel.']);
         $this->assertGuest();
@@ -52,7 +54,7 @@ class SubscriberWebTest extends TestCase
     {
         config(['panel.app.google_client_ids' => []]);
 
-        $this->get('/login')->assertOk()->assertDontSee('gsi/client');
+        $this->get('/login')->assertOk()->assertDontSee('gsi/client')->assertSee('Contraseña');
     }
 
     public function test_admin_manages_subscribers_from_the_panel(): void

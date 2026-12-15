@@ -26,9 +26,10 @@
                 }
             </script>
             <script src="https://accounts.google.com/gsi/client" async onload="iniciarGoogle()"></script>
-            <div class="my-4 flex items-center gap-3 text-xs text-slate-400"><span class="h-px flex-1 bg-slate-200"></span>o con tu contraseña<span class="h-px flex-1 bg-slate-200"></span></div>
-        @endif
-        <form method="POST" action="{{ url('/login') }}" class="@if (! $googleClientId) mt-5 @endif space-y-4">
+            @error('email') <p class="mt-3 text-center text-sm text-red-700">{{ $message }}</p> @enderror
+            <p class="mt-4 text-center text-xs text-slate-500">Solo entra la cuenta de Google del administrador.</p>
+        @else
+        <form method="POST" action="{{ url('/login') }}" class="mt-5 space-y-4">
             @csrf
             <div>
                 <label for="email" class="mb-1 block text-sm font-medium">Correo</label>
@@ -44,5 +45,6 @@
             <label class="flex items-center gap-2 text-sm text-slate-600"><input type="checkbox" name="remember" class="rounded"> Mantener la sesión</label>
             <button class="w-full rounded-xl bg-marca-700 px-4 py-2.5 text-sm font-semibold text-white hover:bg-marca-800">Ingresar</button>
         </form>
+        @endif
     </div>
 @endsection

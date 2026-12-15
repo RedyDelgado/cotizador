@@ -38,6 +38,8 @@ class AuthController extends Controller
 
     public function login(Request $request): RedirectResponse
     {
+        // con Google configurado, el panel solo se abre con la cuenta de Google del administrador
+        abort_if((bool) config('panel.app.google_client_ids'), 404);
         $credentials = $request->validate(['email' => ['required', 'email'], 'password' => ['required']]);
 
         if (! Auth::attempt($credentials, $request->boolean('remember'))) {
