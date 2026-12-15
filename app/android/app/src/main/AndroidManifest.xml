@@ -10,6 +10,8 @@
              de «Novedades» (importancia máxima: suena y aparece arriba, como WhatsApp) -->
         <meta-data android:name="firebase_messaging_installation_id_enabled" android:value="true" />
         <meta-data android:name="com.google.firebase.messaging.default_notification_channel_id" android:value="novedades" />
+        <meta-data android:name="com.google.firebase.messaging.default_notification_icon" android:resource="@drawable/ic_notificacion" />
+        <meta-data android:name="com.google.firebase.messaging.default_notification_color" android:resource="@color/neoestado_violeta" />
         <activity
             android:name=".MainActivity"
             android:exported="true"

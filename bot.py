@@ -727,6 +727,14 @@ def usar_descarga(s, estado, ahora, esperar=False):
         time.sleep(300)
 
 
+def mantener_despierta():
+    """En Windows, la tarea programada despierta la PC y Windows la vuelve a dormir a los 2 minutos sin uso: se le
+    pide que siga despierta hasta que termine este proceso (dura unos 3 minutos)."""
+    if sys.platform == "win32":
+        import ctypes
+        ctypes.windll.kernel32.SetThreadExecutionState(0x80000000 | 0x00000001)  # ES_CONTINUOUS | ES_SYSTEM_REQUIRED
+
+
 RENOVAR_DESCARGA = 3 * 3600  # el recolector vuelve a bajar todo cada 3 horas (la app se actualiza con eso)
 
 
@@ -744,6 +752,7 @@ def recolectar(perfiles, ahora):
     faltan = [p for p in perfiles if not descarga.cubre(previa, p)] if reciente else perfiles
     if not faltan:
         return 0
+    mantener_despierta()
     estado = cargar_estado()
     s = sesion()
     if reciente:
