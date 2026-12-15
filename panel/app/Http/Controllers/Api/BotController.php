@@ -4,6 +4,7 @@ namespace App\Http\Controllers\Api;
 
 use App\Http\Controllers\Controller;
 use App\Http\Resources\BotProfileResource;
+use App\Models\AppFeed;
 use App\Models\Delivery;
 use App\Models\Subscriber;
 use Illuminate\Http\JsonResponse;
@@ -62,5 +63,32 @@ class BotController extends Controller
         }
 
         return response()->json(['id' => $delivery->id], 201);
+    }
+
+    /** El bot deja lo que encontró para un suscriptor (sin la UNIQ) y la app móvil lo muestra. */
+    public function feed(Request $request): JsonResponse
+    {
+        $data = $request->validate([
+            'nombre' => ['required', 'string', 'max:60'],
+            'clave' => ['nullable', 'string', 'max:60'],
+            'generado' => ['nullable', 'date'],
+            'compras' => ['present', 'array', 'max:3000'],
+            'compras.*' => ['array'],
+            'empleos' => ['present', 'array', 'max:3000'],
+            'empleos.*' => ['array'],
+        ]);
+        $subscriber = Subscriber::where('state_key', $data['clave'] ?? $data['nombre'])->first()
+            ?? Subscriber::where('name', $data['nombre'])->first();
+        if (! $subscriber) {
+            return response()->json(['message' => 'Suscriptor no encontrado'], 404);
+        }
+        $keep = fn (array $items) => array_values(array_filter($items, fn (array $item) => ! AppFeed::isUniq($item)));
+        AppFeed::updateOrCreate(['subscriber_id' => $subscriber->id], [
+            'generated_at' => $data['generado'] ?? now(),
+            'purchases' => $keep($data['compras']),
+            'jobs' => $keep($data['empleos']),
+        ]);
+
+        return response()->json(['ok' => true]);
     }
 }

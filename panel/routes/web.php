@@ -1,10 +1,15 @@
 <?php
 
+use App\Http\Controllers\AppDownloadController;
 use App\Http\Controllers\AuthController;
 use App\Http\Controllers\DeliveryController;
 use App\Http\Controllers\PaymentController;
 use App\Http\Controllers\SubscriberController;
 use Illuminate\Support\Facades\Route;
+
+// Descarga de la app de Android (pública: el enlace va en cada informe por correo)
+Route::get('/app', [AppDownloadController::class, 'show'])->name('app.download');
+Route::get('/app/NEOESTADO.apk', [AppDownloadController::class, 'apk'])->middleware('throttle:20,1')->name('app.apk');
 
 Route::middleware('guest')->group(function () {
     Route::get('/login', [AuthController::class, 'showLogin'])->name('login');

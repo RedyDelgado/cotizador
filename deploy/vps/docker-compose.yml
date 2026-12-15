@@ -21,6 +21,7 @@ x-panel: &panel
     TRUSTED_PROXIES: "*"            # solo le llega tráfico del proxy (red neoestado) y del propio servidor
     SESSION_SECURE_COOKIE: "true"
     PHP_CLI_SERVER_WORKERS: "4"
+    APP_APK_PATH: /data/NEOESTADO.apk  # la app de Android que se descarga en https://IP:8443/app
   volumes:
     - neoestado-panel-data:/data    # base SQLite, clave de la aplicación
   networks: [neoestado]

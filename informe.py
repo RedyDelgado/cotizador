@@ -74,6 +74,7 @@ GLIFOS = {
     "shield-check": '<path d="M20 13c0 5-3.5 7.5-7.66 8.95a1 1 0 0 1-.67-.01C7.5 20.5 4 18 4 13V6a1 1 0 0 1 1-1c2 0 4.5-1.2 6.24-2.72a1.17 1.17 0 0 1 1.52 0C14.51 3.81 17 5 19 5a1 1 0 0 1 1 1z"/><path d="m9 12 2 2 4-4"/>',
     "scale": '<path d="m16 16 3-8 3 8c-.87.65-1.92 1-3 1s-2.13-.35-3-1Z"/><path d="m2 16 3-8 3 8c-.87.65-1.92 1-3 1s-2.13-.35-3-1Z"/><path d="M7 21h10"/><path d="M12 3v18"/><path d="M3 7h2c2 0 5-1 7-2 2 1 5 2 7 2h2"/>',
     "briefcase": '<path d="M16 20V4a2 2 0 0 0-2-2h-4a2 2 0 0 0-2 2v16"/><rect width="20" height="14" x="2" y="6" rx="2"/>',
+    "smartphone": '<rect width="14" height="20" x="5" y="2" rx="2" ry="2"/><path d="M12 18h.01"/>',
     "layers": '<path d="m12.83 2.18a2 2 0 0 0-1.66 0L2.6 6.08a1 1 0 0 0 0 1.83l8.58 3.91a2 2 0 0 0 1.66 0l8.58-3.9a1 1 0 0 0 0-1.83Z"/><path d="m22 17.65-9.17 4.16a2 2 0 0 1-1.66 0L2 17.65"/><path d="m22 12.65-9.17 4.16a2 2 0 0 1-1.66 0L2 12.65"/>',
 }
 # nombre de uso: (glifo, color)
@@ -90,6 +91,7 @@ ICONOS = {
     "aviso": ("triangle-alert", C["rojo"]),
     "abrir": ("external-link", BLANCO),
     "pdf": ("file-text", BLANCO),
+    "app": ("smartphone", BLANCO),
     "objetivo": ("target", C["azul"]),
     "items": ("package", C["azul"]),
     "requisitos": ("list-checks", C["azul"]),
@@ -685,7 +687,7 @@ def html_fuentes(fuentes):
 # ------------------------------------------------------------------ informe
 
 def construir_informe(ahora, palabras, convs, grupos, fuentes, seguidas=(), zonas=(), completo=True, con_uniq=True,
-                      empleos=None, nota_empleo="", enlaces_empleo=None, enlace_telegram=None):
+                      empleos=None, nota_empleo="", enlaces_empleo=None, enlace_telegram=None, enlace_app=None):
     """convs: cotizaciones UNIQ (None si la fuente falló). grupos: [(frase, [procesos])].
     fuentes: [(nombre, ok, detalle, cobertura)]. seguidas: [(entidad, [procesos])].
     zonas: [(zona, [procesos])] de REGIONES.
@@ -694,6 +696,7 @@ def construir_informe(ahora, palabras, convs, grupos, fuentes, seguidas=(), zona
     con_uniq: False para quien no debe recibir las cotizaciones de la UNIQ (perfil con uniq = no).
     empleos: [(rótulo, [ofertas])] de empleo, o None si el perfil no las pide; nota_empleo: qué se buscó.
     enlace_telegram: enlace para que el suscriptor vincule su Telegram (None si ya lo tiene o no aplica).
+    enlace_app: página del panel para descargar la app de Android (None si aún no hay APK publicado).
     Devuelve (asunto, texto, html)."""
     if not con_uniq:
         convs = []
@@ -745,6 +748,10 @@ def construir_informe(ahora, palabras, convs, grupos, fuentes, seguidas=(), zona
     if enlace_telegram:  # arriba del todo: un toque abre la app de Telegram y vincula la cuenta
         cuerpo += (boton(enlace_telegram, "Recibir este resumen en Telegram", "abrir")
                    + f'<div style="margin-top:6px;font-size:12px;line-height:18px;color:{C["suave"]}">Un toque y listo: se abre Telegram y vinculas tu cuenta. ' + enlace_web_telegram(enlace_telegram) + '</div>')
+    if enlace_app:  # la app de Android: se descarga del panel y se entra con este mismo correo
+        cuerpo += (boton(enlace_app, "Descargar la app NEOESTADO (Android)", "app")
+                   + f'<div style="margin-top:6px;font-size:12px;line-height:18px;color:{C["suave"]}">Ábrelo desde tu celular, '
+                   'instala la app y entra con este mismo correo: tendrás tus oportunidades a la mano y avisos de lo nuevo.</div>')
     cuerpo += aviso_fuentes(fuentes)
     cuerpo += seccion(next(numero), "s_resumen", "Resumen ejecutivo")
     cifras = ([(len(todos), "Coincidencias", False)] if palabras else [])
@@ -820,6 +827,8 @@ def construir_informe(ahora, palabras, convs, grupos, fuentes, seguidas=(), zona
     texto = texto_informe(ahora, palabras, convs, grupos, fuentes, frase, seguidas, zonas, completo, con_uniq, empleos)
     if enlace_telegram:
         texto += f"\n\nRecibe este resumen también por Telegram: {enlace_telegram}"
+    if enlace_app:
+        texto += f"\n\nDescarga la app NEOESTADO para Android (entras con este mismo correo): {enlace_app}"
     return asunto, texto, envolver(cuerpo, "Informe de oportunidades")
 
 

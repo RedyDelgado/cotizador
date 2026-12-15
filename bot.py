@@ -383,7 +383,7 @@ def enviar(asunto, texto, cuerpo_html, destinos, adjunto_html=None, nombre_adjun
 # ese archivo hay un solo perfil con lo que diga el .env (MAIL_TO, PALABRAS_CLAVE, ENTIDADES, REGIONES).
 
 CLAVES_PERFIL = {"correos", "palabras_clave", "entidades", "regiones", "uniq", "completo", "pausado", "nota",
-                 "empleo_palabras", "empleo_regiones", "empleo_sueldo_min", "clave", "telegram", "telegram_enlace", "vence"}
+                 "empleo_palabras", "empleo_regiones", "empleo_sueldo_min", "clave", "telegram", "telegram_enlace", "app_enlace", "vence"}
 
 
 def lista(texto):
@@ -466,6 +466,54 @@ def informar_envio(perfil, tipo, correo, telegram, detalle=""):
         log.warning("No se pudo informar el envío al panel: %s", error_corto(e))
 
 
+def _fecha_iso(valor):
+    return valor.isoformat() if hasattr(valor, "isoformat") else (valor or None)
+
+
+def para_app(grupos, seguidas, zonas, grupos_empleo, ahora):
+    """Lo encontrado para un perfil, en el formato de la app móvil: ({compras}, {empleos}) como listas planas con el
+    grupo de cada ítem. La app no muestra nada de la UNIQ, así que aquí ni se manda."""
+    compras, vistos = [], set()
+    secciones = [("palabra", informe.mostrar(f), items) for f, items in grupos] + \
+                [("entidad", e, items) for e, items in seguidas] + \
+                [("region", informe.nombre_zona(z), items) for z, items in zonas]
+    for seccion, grupo, items in secciones:
+        for x in items:
+            if x.get("fuente") == "UNIQ" or x["id"] in vistos:
+                continue
+            vistos.add(x["id"])
+            compras.append({
+                "id": x["id"], "seccion": seccion, "grupo": grupo, "fuente": x.get("fuente", ""), "tipo": x.get("tipo", ""),
+                "titulo": x.get("titulo", ""), "entidad": x.get("entidad", ""), "codigo": x.get("codigo", ""),
+                "monto": x.get("monto") or None, "lugar": x.get("lugar", ""), "url": x.get("url"),
+                "bases": x.get("bases"), "cierre": _fecha_iso(x.get("cierre")), "inicio": _fecha_iso(x.get("inicio")),
+                "abierta": x.get("abierta", True), "nuevo": bool(x.get("nuevo")),
+            })
+    empleos_app = []
+    for grupo, items in grupos_empleo or []:
+        for o in items:
+            empleos_app.append({
+                "id": o["id"], "grupo": grupo, "fuente": o.get("fuente", ""), "titulo": o.get("titulo", ""),
+                "entidad": o.get("entidad", ""), "lugar": o.get("lugar", ""), "sueldo": o.get("sueldo", ""),
+                "detalle": o.get("detalle", ""), "vacantes": o.get("vacantes"), "convocatoria": o.get("convocatoria", ""),
+                "publicado": _fecha_iso(o.get("publicado")), "cierre": _fecha_iso(o.get("cierre")), "url": o.get("url"),
+                "nuevo": bool(o.get("nuevo")),
+            })
+    return {"generado": ahora.isoformat(timespec="seconds"), "compras": compras, "empleos": empleos_app}
+
+
+def publicar_en_app(perfil, datos):
+    """Deja en el panel lo encontrado para que el suscriptor lo vea en la app. Si el panel no responde, solo se anota."""
+    if perfil.get("legacy") or not (os.environ.get("PANEL_URL") and os.environ.get("PANEL_TOKEN")):
+        return
+    try:
+        r = requests.post(os.environ["PANEL_URL"].rstrip("/") + "/api/bot/feed", headers=_cabeceras_panel(), timeout=30,
+                          json={"nombre": perfil["nombre"], "clave": perfil.get("clave") or perfil["nombre"], **datos})
+        r.raise_for_status()
+    except Exception as e:
+        log.warning("No se pudo publicar en la app lo de [%s]: %s", perfil["nombre"], error_corto(e))
+
+
 def cargar_perfiles(pendientes=False):
     """[{nombre, correos, palabras, entidades, regiones, uniq, completo, legacy}]. ValueError si el
     archivo tiene un error (con el mensaje para corregirlo). pendientes=True: solo los que el panel pidió enviar ya."""
@@ -537,6 +585,7 @@ def perfil_de_seccion(nombre, sec):
               "uniq": sigue_uniq or es_si(sec.get("uniq"), por_defecto=False), "completo": es_si(sec.get("completo")),
               "pausado": es_si(sec.get("pausado"), por_defecto=False), "clave": (sec.get("clave") or "").strip(),
               "telegram": (sec.get("telegram") or "").strip(), "telegram_enlace": (sec.get("telegram_enlace") or "").strip(),
+              "app_enlace": (sec.get("app_enlace") or "").strip(),
               "vence": fecha_vence(nombre, sec.get("vence")),
               "empleo_palabras": lista(sec.get("empleo_palabras")),
               "empleo_regiones": lista(sec.get("empleo_regiones")), "empleo_sueldo": sueldo_minimo(nombre, sec.get("empleo_sueldo_min"))}
@@ -558,7 +607,7 @@ def estado_de(estado, perfil):
 
 def generar(perfil, s, ahora, estado, uniq_base, uniq_error):
     """Informe de un perfil: (asunto, texto, html, ids_uniq, ids_seace, seace_fallo, ids_empleos, empleos_fallo,
-    resumen para Telegram)."""
+    resumen para Telegram, datos para la app móvil)."""
     propio = estado_de(estado, perfil)
     fuentes = []
     convs = leer_uniq(uniq_base, uniq_error, propio, fuentes) if perfil["uniq"] else None
@@ -603,11 +652,12 @@ def generar(perfil, s, ahora, estado, uniq_base, uniq_error):
     asunto, texto, cuerpo = informe.construir_informe(ahora, perfil["palabras"], convs, grupos, fuentes, seguidas, zonas,
                                                       perfil["completo"], perfil["uniq"],
                                                       grupos_empleo, informe.nota_empleos(perfil), enlaces_empleo,
-                                                      None if perfil.get("telegram") else perfil.get("telegram_enlace"))
+                                                      None if perfil.get("telegram") else perfil.get("telegram_enlace"),
+                                                      perfil.get("app_enlace") or None)
     ids_uniq = sorted(c["id"] for c in convs) if convs is not None else None
     resumen_telegram = informe.texto_telegram(ahora, perfil, convs, grupos, seguidas, zonas, grupos_empleo)
     return (asunto, texto, cuerpo, ids_uniq, seace_ids, seace_fallo or entidades_fallo or zonas_fallo,
-            empleo_ids, empleo_fallo, resumen_telegram)
+            empleo_ids, empleo_fallo, resumen_telegram, para_app(grupos, seguidas, zonas, grupos_empleo, ahora))
 
 
 def destinatarios_de_alerta(perfiles):
@@ -705,8 +755,8 @@ def main():
         for perfil in perfiles:
             try:
                 log.info("Perfil %s", perfil["nombre"])
-                asunto, texto, cuerpo, ids_uniq, seace_ids, seace_fallo, empleo_ids, empleo_fallo, resumen_telegram = generar(
-                    perfil, s, ahora, estado, uniq_base, uniq_error)
+                (asunto, texto, cuerpo, ids_uniq, seace_ids, seace_fallo, empleo_ids, empleo_fallo, resumen_telegram,
+                 datos_app) = generar(perfil, s, ahora, estado, uniq_base, uniq_error)
                 if args.html_preview:
                     ficha = re.sub(r"\W+", "_", perfil["nombre"])
                     archivo = DIR / ("preview.html" if len(perfiles) == 1 else f"preview_{ficha}.html")
@@ -715,6 +765,7 @@ def main():
                 if args.dry_run:
                     print(f"=== PERFIL {perfil['nombre']} → {', '.join(perfil['correos'])}\n{asunto}\n\n{texto}\n")
                 if not sin_envio:
+                    publicar_en_app(perfil, datos_app)  # antes del correo: la app lo tiene aunque el correo falle
                     largo = len(cuerpo.encode()) > informe.LIMITE_HTML
                     enviar(asunto, texto, cuerpo, perfil["correos"],
                            informe.con_data_uri(cuerpo) if largo else None, f"informe-{ahora:%Y-%m-%d}.html")

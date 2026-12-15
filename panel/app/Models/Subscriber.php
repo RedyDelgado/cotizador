@@ -2,19 +2,29 @@
 
 namespace App\Models;
 
+use Illuminate\Auth\Authenticatable;
+use Illuminate\Contracts\Auth\Authenticatable as AuthenticatableContract;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\HasMany;
+use Illuminate\Database\Eloquent\Relations\HasOne;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
+use Laravel\Sanctum\HasApiTokens;
 
-class Subscriber extends Model
+/** El suscriptor también entra a la app móvil (token de Sanctum con la habilidad "app"); no tiene contraseña. */
+class Subscriber extends Model implements AuthenticatableContract
 {
+    use Authenticatable, HasApiTokens;
+
     protected $fillable = [
-        'name', 'state_key', 'note', 'emails', 'keywords', 'entities', 'regions', 'include_uniq',
+        'name', 'state_key', 'note', 'emails', 'keywords', 'entities', 'regions', 'include_uniq', 'wants_purchases', 'wants_jobs',
         'job_keywords', 'job_regions', 'job_min_salary', 'full_report', 'paused', 'last_sent_at',
         'paid_until', 'send_now', 'telegram_chat_id', 'telegram_link_code', 'last_reminder',
     ];
+
+    /** @var array<string, mixed> por defecto recibe compras y empleos (lo que haya elegido) */
+    protected $attributes = ['wants_purchases' => true, 'wants_jobs' => true];
 
     protected static function booted(): void
     {
@@ -35,6 +45,8 @@ class Subscriber extends Model
             'job_keywords' => 'array',
             'job_regions' => 'array',
             'include_uniq' => 'boolean',
+            'wants_purchases' => 'boolean',
+            'wants_jobs' => 'boolean',
             'full_report' => 'boolean',
             'paused' => 'boolean',
             'job_min_salary' => 'integer',
@@ -47,6 +59,33 @@ class Subscriber extends Model
     public function payments(): HasMany
     {
         return $this->hasMany(Payment::class)->latest('paid_on')->latest('id');
+    }
+
+    /** Lo último que el bot encontró para él (lo lee la app móvil). */
+    public function appFeed(): HasOne
+    {
+        return $this->hasOne(AppFeed::class);
+    }
+
+    /** Suscriptores que tienen ese correo entre los suyos (sin distinguir mayúsculas); el vigente y con más días primero. */
+    public static function findByEmail(string $email): ?self
+    {
+        $email = Str::lower(trim($email));
+        if ($email === '') {
+            return null;
+        }
+        $like = '%'.str_replace(['%', '_'], ['\%', '\_'], $email).'%';
+
+        return self::where('emails', 'like', $like)->get()
+            ->filter(fn (self $s) => in_array($email, array_map(fn ($e) => Str::lower(trim($e)), $s->emails ?? []), true))
+            ->sortByDesc(fn (self $s) => [$s->isDeliverable() ? 1 : 0, $s->paid_until?->timestamp ?? 0])
+            ->first();
+    }
+
+    /** Hoy recibe: no está en pausa y su pago sigue vigente. */
+    public function isDeliverable(): bool
+    {
+        return ! $this->paused && $this->paid_until !== null && $this->paid_until->gte(today());
     }
 
     public function scopeActive(Builder $query): Builder

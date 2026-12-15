@@ -41,6 +41,12 @@ echo "== Telegram (déjalo vacío si aún no tienes el bot) =="
 pedir TELEGRAM_BOT_TOKEN "Token de @BotFather" "" oculto
 pedir TELEGRAM_BOT_USERNAME "Usuario del bot, sin @"
 
+echo "== Correo de la app móvil (envía el código para entrar; déjalo vacío si aún no usas la app) =="
+pedir MAIL_USERNAME "Gmail que envía los códigos" "${ADMIN_EMAIL}"
+pedir MAIL_PASSWORD "Contraseña de aplicación de ese Gmail (16 letras)" "" oculto
+MAIL_PASSWORD=${MAIL_PASSWORD// /}
+pedir GOOGLE_CLIENT_IDS "IDs de cliente OAuth de Google, separados por coma (vacío: sin botón de Google)"
+
 PANEL_BOT_TOKEN=$(openssl rand -hex 24)
 
 umask 077
@@ -56,6 +62,15 @@ PANEL_BOT_TOKEN='${PANEL_BOT_TOKEN}'
 TELEGRAM_BOT_TOKEN='${TELEGRAM_BOT_TOKEN}'
 TELEGRAM_BOT_USERNAME='${TELEGRAM_BOT_USERNAME}'
 TELEGRAM_API_URL='https://api.telegram.org'
+MAIL_MAILER='smtp'
+MAIL_SCHEME='smtp'
+MAIL_HOST='smtp.gmail.com'
+MAIL_PORT='587'
+MAIL_USERNAME='${MAIL_USERNAME}'
+MAIL_PASSWORD='${MAIL_PASSWORD}'
+MAIL_FROM_ADDRESS='${MAIL_USERNAME}'
+MAIL_FROM_NAME='NEOESTADO'
+GOOGLE_CLIENT_IDS='${GOOGLE_CLIENT_IDS}'
 EOF
 echo "Listo: $(pwd)/.env (permisos 600, no se sube a GitHub)."
 

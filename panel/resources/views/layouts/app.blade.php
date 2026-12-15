@@ -11,8 +11,8 @@
     <div class="mx-auto flex @hasSection('wide') max-w-[1600px] @else max-w-5xl @endif items-center gap-3 px-4 py-3">
         <img src="{{ asset('logo.png') }}" alt="" class="h-10 w-10 rounded-lg" onerror="this.remove()">
         <div class="leading-tight">
-            <div class="font-semibold text-marca-950">Suscriptores</div>
-            <div class="text-xs text-slate-500">NEOESTADO · quién recibe qué</div>
+            <div class="font-semibold text-marca-950">@yield('marca', 'Suscriptores')</div>
+            <div class="text-xs text-slate-500">@yield('lema', 'NEOESTADO · quién recibe qué')</div>
         </div>
         @auth
             <nav class="ml-4 flex gap-1 text-sm" aria-label="Secciones">
