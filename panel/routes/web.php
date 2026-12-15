@@ -10,11 +10,13 @@ use Illuminate\Support\Facades\Route;
 
 // Descarga de la app de Android (pública: el enlace va en cada informe por correo)
 Route::get('/app', [AppDownloadController::class, 'show'])->name('app.download');
+Route::view('/privacidad', 'app.privacy')->name('privacy');
 Route::get('/app/NEOESTADO.apk', [AppDownloadController::class, 'apk'])->middleware('throttle:20,1')->name('app.apk');
 
 Route::middleware('guest')->group(function () {
     Route::get('/login', [AuthController::class, 'showLogin'])->name('login');
     Route::post('/login', [AuthController::class, 'login'])->middleware('throttle:10,1');
+    Route::post('/login/google', [AuthController::class, 'google'])->middleware('throttle:10,1')->name('login.google');
 });
 
 Route::middleware('auth')->group(function () {

@@ -5,7 +5,30 @@
     <div class="mx-auto mt-10 max-w-sm rounded-2xl border border-slate-200 bg-white p-6 shadow-sm">
         <h1 class="text-xl font-semibold text-marca-950">Ingresar al panel</h1>
         <p class="mt-1 text-sm text-slate-500">Administra qué recibe cada suscriptor.</p>
-        <form method="POST" action="{{ url('/login') }}" class="mt-5 space-y-4">
+        @if ($googleClientId)
+            {{-- Ingresar con Google: Google entrega un token firmado y el panel lo comprueba (solo usuarios del panel) --}}
+            <div class="mt-5 flex justify-center" id="google-boton"></div>
+            <form method="POST" action="{{ route('login.google') }}" id="google-form" class="hidden">
+                @csrf
+                <input type="hidden" name="credential" id="google-credential">
+            </form>
+            <script>
+                function iniciarGoogle() {
+                    google.accounts.id.initialize({
+                        client_id: @json($googleClientId),
+                        callback: function (r) {
+                            document.getElementById('google-credential').value = r.credential;
+                            document.getElementById('google-form').submit();
+                        },
+                    });
+                    google.accounts.id.renderButton(document.getElementById('google-boton'),
+                        { theme: 'outline', size: 'large', text: 'signin_with', locale: 'es', width: 300 });
+                }
+            </script>
+            <script src="https://accounts.google.com/gsi/client" async onload="iniciarGoogle()"></script>
+            <div class="my-4 flex items-center gap-3 text-xs text-slate-400"><span class="h-px flex-1 bg-slate-200"></span>o con tu contraseña<span class="h-px flex-1 bg-slate-200"></span></div>
+        @endif
+        <form method="POST" action="{{ url('/login') }}" class="@if (! $googleClientId) mt-5 @endif space-y-4">
             @csrf
             <div>
                 <label for="email" class="mb-1 block text-sm font-medium">Correo</label>

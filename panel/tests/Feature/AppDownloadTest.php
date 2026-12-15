@@ -26,4 +26,9 @@ class AppDownloadTest extends TestCase
             ->assertDownload('NEOESTADO.apk');
         unlink($apk);
     }
+
+    public function test_privacy_policy_is_public(): void
+    {
+        $this->get('/privacidad')->assertOk()->assertSee('Política de privacidad de NEOESTADO')->assertSee('29733');
+    }
 }

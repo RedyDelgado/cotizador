@@ -5,6 +5,7 @@ namespace Tests\Feature;
 use App\Models\Subscriber;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\Http;
 use Tests\TestCase;
 
 class SubscriberWebTest extends TestCase
@@ -26,6 +27,32 @@ class SubscriberWebTest extends TestCase
         $this->assertAuthenticated();
         $this->post('/logout')->assertRedirect('/login');
         $this->assertGuest();
+    }
+
+    public function test_admin_logs_in_with_google_only_with_a_panel_account(): void
+    {
+        config(['panel.app.google_client_ids' => ['web-client']]);
+        User::factory()->create(['email' => 'Admin@Example.com']);
+        $claims = fn (string $email, string $aud = 'web-client') => ['aud' => $aud, 'iss' => 'accounts.google.com', 'email' => $email, 'email_verified' => 'true', 'exp' => time() + 60];
+        Http::fake(['oauth2.googleapis.com/*' => Http::sequence()
+            ->push($claims('admin@example.com', 'otro'))
+            ->push($claims('suscriptor@gmail.com'))
+            ->push($claims('admin@example.com')),
+        ]);
+
+        $this->get('/login')->assertOk()->assertSee('accounts.google.com/gsi/client', false)->assertSee('web-client');
+        $this->post('/login/google', ['credential' => 'x'])->assertRedirect('/login')->assertSessionHasErrors('email');
+        $this->post('/login/google', ['credential' => 'x'])->assertSessionHasErrors(['email' => 'Esa cuenta de Google no tiene acceso al panel.']);
+        $this->assertGuest();
+        $this->post('/login/google', ['credential' => 'x'])->assertRedirect('/subscribers');
+        $this->assertAuthenticated();
+    }
+
+    public function test_login_page_hides_google_when_it_is_not_configured(): void
+    {
+        config(['panel.app.google_client_ids' => []]);
+
+        $this->get('/login')->assertOk()->assertDontSee('gsi/client');
     }
 
     public function test_admin_manages_subscribers_from_the_panel(): void

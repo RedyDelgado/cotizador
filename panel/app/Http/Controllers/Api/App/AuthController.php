@@ -7,13 +7,14 @@ use App\Http\Resources\AppAccountResource;
 use App\Mail\AppLoginCodeMail;
 use App\Models\AppLoginCode;
 use App\Models\Subscriber;
+use App\Support\GoogleIdToken;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Hash;
-use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Mail;
 use Illuminate\Support\Str;
+use RuntimeException;
 use Throwable;
 
 /** Ingreso a la app móvil con el correo con el que el suscriptor está registrado en el panel. */
@@ -77,23 +78,18 @@ class AuthController extends Controller
     public function google(Request $request): JsonResponse
     {
         $data = $request->validate(['id_token' => ['required', 'string', 'max:4096'], 'device' => ['nullable', 'string', 'max:60']]);
-        $clientIds = config('panel.app.google_client_ids');
-        if (! $clientIds) {
+        if (! config('panel.app.google_client_ids')) {
             return response()->json(['message' => 'El ingreso con Google aún no está activado. Entra con el código por correo.'], 503);
         }
         try {
-            $info = Http::timeout(10)->get('https://oauth2.googleapis.com/tokeninfo', ['id_token' => $data['id_token']]);
-        } catch (Throwable) {
+            $email = GoogleIdToken::email($data['id_token']);
+        } catch (RuntimeException) {
             return response()->json(['message' => 'Google no respondió. Inténtalo de nuevo.'], 503);
         }
-        $claims = $info->json() ?? [];
-        $valid = $info->ok() && in_array($claims['aud'] ?? null, $clientIds, true)
-            && in_array($claims['iss'] ?? null, ['accounts.google.com', 'https://accounts.google.com'], true)
-            && filter_var($claims['email_verified'] ?? false, FILTER_VALIDATE_BOOLEAN) && (int) ($claims['exp'] ?? 0) > time();
-        if (! $valid || empty($claims['email'])) {
+        if (! $email) {
             return response()->json(['message' => 'No se pudo comprobar tu cuenta de Google.'], 401);
         }
-        $subscriber = Subscriber::findByEmail($claims['email']);
+        $subscriber = Subscriber::findByEmail($email);
         if (! $subscriber) {
             return response()->json(['message' => self::NOT_REGISTERED], 404);
         }
