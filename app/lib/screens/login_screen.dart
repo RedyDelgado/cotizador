@@ -9,6 +9,7 @@ import '../config.dart';
 import '../models.dart';
 import '../theme.dart';
 import '../widgets.dart';
+import 'about_screen.dart';
 
 /// Entra con el correo con el que está registrado: le llega un código, o usa su cuenta de Google.
 class LoginScreen extends StatefulWidget {
@@ -187,6 +188,12 @@ class _LoginScreenState extends State<LoginScreen> {
                         'Solo pueden entrar los suscriptores registrados. Si aún no lo estás, escríbenos para activar tu servicio.',
                         textAlign: TextAlign.center,
                         style: Theme.of(context).textTheme.bodySmall?.copyWith(color: scheme.onSurfaceVariant),
+                      ),
+                      const SizedBox(height: 4),
+                      TextButton.icon(
+                        onPressed: () => AboutScreen.open(context),
+                        icon: const Icon(Icons.info_outline, size: 18),
+                        label: const Text('¿Qué es NEOESTADO?'),
                       ),
                     ],
                   ),

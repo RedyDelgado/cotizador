@@ -20,6 +20,16 @@
     </div>
 
     <div class="mx-auto mt-4 max-w-md rounded-2xl border border-slate-200 bg-white p-6 shadow-sm">
+        <h2 class="font-semibold text-marca-950">¿Qué es NEOESTADO?</h2>
+        <p class="mt-2 text-sm text-slate-700">Cada mañana revisa los portales públicos del Estado peruano —las contrataciones del SEACE y las ofertas de empleo del MTPE y SERVIR— y te muestra solo lo que coincide con tus palabras clave, regiones y entidades.</p>
+        <p class="mt-2 text-sm text-slate-700">Sirve para que proveedores locales, pequeñas empresas y profesionales no pierdan oportunidades por no poder revisar los portales todos los días.</p>
+        <div class="mt-3 rounded-xl border border-marca-200 bg-marca-50 px-4 py-3 text-sm text-marca-950">
+            <b>Sin fines de lucro.</b> El aporte de cada suscriptor se usa únicamente para el mantenimiento del sistema y el pago de los servicios básicos: el servidor, el correo de envío y la conexión.
+        </div>
+        <p class="mt-3 text-xs text-slate-500">NEOESTADO no es una entidad del Estado. Revisa siempre las bases y plazos en el portal oficial antes de cotizar o postular.</p>
+    </div>
+
+    <div class="mx-auto mt-4 max-w-md rounded-2xl border border-slate-200 bg-white p-6 shadow-sm">
         <h2 class="font-semibold text-marca-950">Cómo instalarla</h2>
         <ol class="mt-3 list-decimal space-y-2 pl-5 text-sm text-slate-700">
             <li>Abre esta página desde tu celular Android y toca <b>Descargar para Android</b>.</li>

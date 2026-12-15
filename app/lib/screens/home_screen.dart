@@ -6,6 +6,7 @@ import '../config.dart';
 import '../models.dart';
 import '../theme.dart';
 import '../widgets.dart';
+import 'about_screen.dart';
 import 'preferences_screen.dart';
 
 /// Lo último que el bot encontró, separado en Cotizaciones y Empleos según lo que eligió.
@@ -99,10 +100,12 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
             IconButton(tooltip: 'Qué quiero recibir', onPressed: _openPreferences, icon: const Icon(Icons.tune)),
             PopupMenuButton<String>(
               onSelected: (v) async {
+                if (v == 'acerca') await AboutScreen.open(context);
                 if (v == 'salir') await widget.onLogout();
               },
               itemBuilder: (_) => [
                 PopupMenuItem(enabled: false, child: Text(_account.emails.isNotEmpty ? _account.emails.first : _account.name)),
+                const PopupMenuItem(value: 'acerca', child: Text('Acerca de NEOESTADO')),
                 const PopupMenuItem(value: 'salir', child: Text('Cerrar sesión')),
               ],
             ),
