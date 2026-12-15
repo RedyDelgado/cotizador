@@ -76,7 +76,7 @@ El panel sirve la app en `https://IP:8443/app` y, en cuanto el APK está subido,
 trae el botón «Descargar la app NEOESTADO (Android)».
 
 ```bash
-flutter build apk --release --dart-define=API_URL=https://185.225.233.28:8443
+flutter build apk --release --dart-define=API_URL=https://neoestado.com --dart-define=GOOGLE_SERVER_CLIENT_ID=<ID web de Google>
 scp build/app/outputs/flutter-apk/app-release.apk root@VPS:/root/NEOESTADO.apk
 # en el VPS:
 docker cp /root/NEOESTADO.apk neoestado-panel:/data/NEOESTADO.apk
