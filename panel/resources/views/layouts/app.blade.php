@@ -16,7 +16,7 @@
         </div>
         @auth
             <nav class="ml-4 flex gap-1 text-sm" aria-label="Secciones">
-                @foreach (['subscribers.index' => 'Suscriptores', 'deliveries.index' => 'Envíos'] as $ruta => $texto)
+                @foreach (['subscribers.index' => 'Suscriptores', 'deliveries.index' => 'Envíos', 'app-usage.index' => 'Uso de la app'] as $ruta => $texto)
                     <a href="{{ route($ruta) }}" @class(['rounded-lg px-3 py-1.5 font-medium', 'bg-marca-50 text-marca-800' => request()->routeIs(str_replace('.index', '.*', $ruta)), 'text-slate-600 hover:bg-slate-100' => ! request()->routeIs(str_replace('.index', '.*', $ruta))])>{{ $texto }}</a>
                 @endforeach
             </nav>

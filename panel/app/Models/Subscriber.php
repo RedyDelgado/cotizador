@@ -20,7 +20,7 @@ class Subscriber extends Model implements AuthenticatableContract
     protected $fillable = [
         'name', 'state_key', 'note', 'emails', 'keywords', 'entities', 'regions', 'include_uniq', 'wants_purchases', 'wants_jobs',
         'job_keywords', 'job_regions', 'job_min_salary', 'full_report', 'paused', 'last_sent_at',
-        'paid_until', 'send_now', 'telegram_chat_id', 'telegram_link_code', 'last_reminder',
+        'paid_until', 'send_now', 'telegram_chat_id', 'telegram_link_code', 'last_reminder', 'unlimited', 'app_seen_at',
     ];
 
     /** @var array<string, mixed> por defecto recibe compras y empleos (lo que haya elegido) */
@@ -53,12 +53,31 @@ class Subscriber extends Model implements AuthenticatableContract
             'last_sent_at' => 'datetime',
             'paid_until' => 'date',
             'send_now' => 'boolean',
+            'unlimited' => 'boolean',
+            'app_seen_at' => 'datetime',
         ];
     }
 
     public function payments(): HasMany
     {
         return $this->hasMany(Payment::class)->latest('paid_on')->latest('id');
+    }
+
+    /** Celulares donde entró a la app (para avisarle lo nuevo). */
+    public function devices(): HasMany
+    {
+        return $this->hasMany(AppDevice::class);
+    }
+
+    /**
+     * Cuánto puede seguir de cada lista (keywords, regions, entities, job_keywords, job_regions); null = sin límite
+     * (lo marca el administrador).
+     *
+     * @return array<string, int|null>
+     */
+    public function limits(): array
+    {
+        return array_map(fn (int $max) => $this->unlimited ? null : $max, config('panel.limits'));
     }
 
     /** Lo último que el bot encontró para él (lo lee la app móvil). */

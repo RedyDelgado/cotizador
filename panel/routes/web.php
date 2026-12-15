@@ -1,6 +1,7 @@
 <?php
 
 use App\Http\Controllers\AppDownloadController;
+use App\Http\Controllers\AppUsageController;
 use App\Http\Controllers\AuthController;
 use App\Http\Controllers\DeliveryController;
 use App\Http\Controllers\PaymentController;
@@ -20,6 +21,7 @@ Route::middleware('auth')->group(function () {
     Route::redirect('/', '/subscribers');
     Route::post('/logout', [AuthController::class, 'logout'])->name('logout');
     Route::get('/envios', [DeliveryController::class, 'index'])->name('deliveries.index');
+    Route::get('/uso-app', [AppUsageController::class, 'index'])->name('app-usage.index');
     Route::resource('subscribers', SubscriberController::class)->except('show');
     Route::get('/subscribers/{subscriber}/payments', [PaymentController::class, 'index'])->name('subscribers.payments.index');
     Route::post('/subscribers/{subscriber}/payments', [PaymentController::class, 'store'])->name('subscribers.payments.store');

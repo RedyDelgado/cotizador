@@ -22,7 +22,6 @@ import unicodedata
 from concurrent.futures import ThreadPoolExecutor
 from datetime import datetime, timedelta
 from pathlib import Path
-from urllib.parse import quote
 
 URL_MENORES = "https://prod6.seace.gob.pe/v1/s8uit-services/buscadorpublico/contrataciones/buscador"
 FICHA_MENOR = "https://prod6.seace.gob.pe/buscador-publico/contrataciones/{}"
@@ -130,14 +129,25 @@ def _menores_vigentes(s, ahora, **filtros):
         pagina += 1
 
 
+def _una_vez(s, clave, descargar):
+    """Lo que vale para todos los perfiles se descarga una sola vez por ejecución (o viene en la descarga
+    compartida del recolector) y cada perfil recibe su copia: así marcar «nuevo» en uno no toca a otro."""
+    compartido = getattr(s, "compartido", None)
+    if compartido is None:
+        return [dict(x) for x in descargar()]
+    if clave not in compartido:
+        compartido[clave] = descargar()
+    return [dict(x) for x in compartido[clave]]
+
+
+def todas_las_menores(s, ahora):
+    """Todas las contrataciones menores vigentes del país (~2.400, 25 páginas): una descarga para todos."""
+    return _una_vez(s, "menores_pais", lambda: _menores_vigentes(s, ahora))
+
+
 def menores(s, frase, ahora):
     """Contrataciones menores vigentes que calzan con la frase y cuya cotización no ha cerrado."""
-    salida = {}
-    for termino in consulta(frase):
-        for x in _menores_vigentes(s, ahora, palabra_clave=termino):
-            if coincide(x["titulo"], frase):
-                salida[x["id"]] = x
-    return list(salida.values())
+    return [x for x in todas_las_menores(s, ahora) if coincide(x["titulo"], frase)]
 
 
 def _fecha(texto, zona):
@@ -177,16 +187,18 @@ def procesos_oportunidades(filas, ahora):
     return salida
 
 
+def todos_los_procedimientos(s, ahora):
+    """Todos los procedimientos de selección con registro abierto del país (~2.800 filas, una descarga)."""
+    def descargar():
+        r = s.get(URL_OPORTUNIDADES.format(dep="0", texto="0"), timeout=180)
+        r.raise_for_status()
+        return procesos_oportunidades(r.json() or [], ahora)
+    return _una_vez(s, "procedimientos_pais", descargar)
+
+
 def procedimientos(s, frase, ahora):
     """Procedimientos de selección con registro abierto que calzan con la frase."""
-    salida = {}
-    for termino in consulta(frase):
-        r = s.get(URL_OPORTUNIDADES.format(dep="0", texto=quote(termino, safe="")), timeout=90)
-        r.raise_for_status()
-        for x in procesos_oportunidades(r.json() or [], ahora):
-            if coincide(x["texto"], frase):
-                salida[x["id"]] = x
-    return list(salida.values())
+    return [x for x in todos_los_procedimientos(s, ahora) if coincide(x["texto"], frase)]
 
 
 def normal(texto):
@@ -196,9 +208,7 @@ def normal(texto):
 def procedimientos_de_entidades(s, entidades, ahora):
     """{entidad: [procesos con registro abierto]} para las entidades que sigues (parte de su nombre,
     sin distinguir tildes ni mayúsculas). Descarga el listado completo una sola vez (~3.000 filas)."""
-    r = s.get(URL_OPORTUNIDADES.format(dep="0", texto="0"), timeout=180)
-    r.raise_for_status()
-    procesos = procesos_oportunidades(r.json() or [], ahora)
+    procesos = todos_los_procedimientos(s, ahora)
     return {e: [x for x in procesos if normal(e) in normal(x["entidad"])] for e in entidades}
 
 

@@ -92,7 +92,7 @@ class AppApiTest extends TestCase
         $this->getJson('/api/bot/profiles')->assertForbidden();
     }
 
-    public function test_preferences_choose_purchases_or_jobs_and_never_the_uniq(): void
+    public function test_preferences_choose_purchases_or_jobs_and_the_uniq_only_with_its_switch(): void
     {
         $subscriber = $this->subscriber();
         Sanctum::actingAs($subscriber, ['app']);
@@ -125,11 +125,31 @@ class AppApiTest extends TestCase
             ->assertJsonPath('data.0.empleo_sueldo_min', '2500');
     }
 
-    public function test_feed_has_what_the_bot_found_without_the_uniq(): void
+    public function test_subscriber_can_choose_the_uniq_and_stays_within_the_limits(): void
     {
-        $subscriber = $this->subscriber();
-        Sanctum::actingAs(User::factory()->create(), ['bot']);
-        $this->postJson('/api/bot/feed', [
+        $subscriber = $this->subscriber(['include_uniq' => false]);
+        Sanctum::actingAs($subscriber, ['app']);
+
+        $this->putJson('/api/app/preferences', ['purchases' => ['enabled' => true, 'uniq' => true], 'jobs' => ['enabled' => false]])
+            ->assertOk()->assertJsonPath('data.preferences.purchases.uniq', true)->assertJsonPath('data.limits.regions', 3);
+        $this->assertTrue($subscriber->fresh()->include_uniq);
+
+        $this->putJson('/api/app/preferences', [
+            'purchases' => ['enabled' => true, 'regions' => ['CUSCO', 'PUNO', 'LIMA', 'PIURA']], 'jobs' => ['enabled' => false],
+        ])->assertUnprocessable()->assertJsonValidationErrors(['purchases.regions' => 'Puedes seguir hasta 3 regiones.']);
+
+        $subscriber->update(['unlimited' => true]); // solo el administrador lo marca
+        $this->putJson('/api/app/preferences', [
+            'purchases' => ['enabled' => true, 'regions' => ['CUSCO', 'PUNO', 'LIMA', 'PIURA'], 'unlimited' => false], 'jobs' => ['enabled' => false],
+            'unlimited' => false,
+        ])->assertOk()->assertJsonPath('data.unlimited', true)->assertJsonPath('data.limits.regions', null);
+        $this->assertTrue($subscriber->fresh()->unlimited);
+    }
+
+    public function test_feed_shows_the_uniq_only_to_who_chose_it(): void
+    {
+        $subscriber = $this->subscriber(['include_uniq' => false]);
+        $post = fn () => $this->postJson('/api/bot/feed', [
             'nombre' => 'Ana', 'clave' => 'Ana', 'generado' => now()->toIso8601String(),
             'compras' => [
                 ['id' => 'm-1', 'fuente' => 'SEACE', 'titulo' => 'Cemento', 'entidad' => 'MUNICIPALIDAD DE SANTA ANA'],
@@ -138,6 +158,8 @@ class AppApiTest extends TestCase
             ],
             'empleos' => [['id' => 'e-1', 'fuente' => 'Empleos Perú', 'titulo' => 'Ingeniero civil', 'entidad' => 'ACME']],
         ])->assertOk();
+        Sanctum::actingAs(User::factory()->create(), ['bot']);
+        $post();
 
         Sanctum::actingAs($subscriber, ['app']);
         $this->getJson('/api/app/feed')
@@ -145,10 +167,52 @@ class AppApiTest extends TestCase
             ->assertJsonCount(1, 'purchases')
             ->assertJsonPath('purchases.0.id', 'm-1')
             ->assertJsonPath('jobs.0.id', 'e-1');
+        $this->assertNotNull($subscriber->fresh()->app_seen_at);
+
+        $subscriber->update(['include_uniq' => true]);
+        Sanctum::actingAs(User::factory()->create(), ['bot']);
+        $post();
+        Sanctum::actingAs($subscriber->fresh(), ['app']);
+        $this->getJson('/api/app/feed')->assertOk()->assertJsonCount(3, 'purchases');
 
         $subscriber->update(['paid_until' => today()->subDay()]);
+        Sanctum::actingAs($subscriber->fresh(), ['app']);
         $this->getJson('/api/app/feed')->assertStatus(402)->assertJsonPath('account.status', 'expired');
 
         $this->assertSame(1, AppFeed::count());
+    }
+
+    public function test_new_items_are_pushed_once_to_the_registered_phones(): void
+    {
+        $pem = file_get_contents(base_path('tests/Fixtures/fcm-prueba.pem')); // clave de prueba, no sirve en Firebase
+        $credentials = storage_path('framework/testing/fcm-test.json');
+        @mkdir(dirname($credentials), 0775, true);
+        file_put_contents($credentials, json_encode(['project_id' => 'neo', 'client_email' => 'bot@neo.iam', 'private_key' => $pem]));
+        config(['panel.fcm.credentials' => $credentials]);
+        Http::fake([
+            'oauth2.googleapis.com/*' => Http::response(['access_token' => 'ya29.x']),
+            'fcm.googleapis.com/*' => Http::sequence()->push(['name' => 'ok'])->push(['name' => 'ok'])
+                ->push(['error' => ['status' => 'NOT_FOUND', 'details' => [['errorCode' => 'UNREGISTERED']]]], 404),
+        ]);
+
+        $subscriber = $this->subscriber();
+        Sanctum::actingAs($subscriber, ['app']);
+        $this->postJson('/api/app/device', ['token' => 'tok-1'])->assertOk()->assertJsonPath('push', true);
+
+        Sanctum::actingAs(User::factory()->create(), ['bot']);
+        $feed = fn (array $compras) => $this->postJson('/api/bot/feed', ['nombre' => 'Ana', 'clave' => 'Ana', 'compras' => $compras, 'empleos' => []]);
+        $feed([['id' => 'm-1', 'titulo' => 'CEMENTO PORTLAND', 'nuevo' => true], ['id' => 'm-2', 'titulo' => 'Arena', 'nuevo' => false]])
+            ->assertJsonPath('nuevos', 1)->assertJsonPath('avisados', 1);
+        $feed([['id' => 'm-1', 'titulo' => 'CEMENTO PORTLAND', 'nuevo' => true]])->assertJsonPath('nuevos', 0); // ya avisado
+        $feed([['id' => 'm-3', 'titulo' => 'Fierro', 'nuevo' => true], ['id' => 'm-4', 'titulo' => 'Ladrillo', 'nuevo' => true]])
+            ->assertJsonPath('nuevos', 2)->assertJsonPath('avisados', 1);
+        $feed([['id' => 'm-5', 'titulo' => 'Yeso', 'nuevo' => true]])->assertJsonPath('avisados', 0); // Firebase: ya no existe
+
+        $this->assertSame(0, $subscriber->devices()->count());
+        Http::assertSent(fn ($request) => str_contains($request->url(), 'messages:send')
+            && $request['message']['notification']['title'] === '2 oportunidades nuevas'
+            && $request['message']['notification']['body'] === 'Fierro y 1 más'
+            && $request['message']['android']['notification']['channel_id'] === 'novedades');
+        @unlink($credentials);
     }
 }

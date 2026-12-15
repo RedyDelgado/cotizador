@@ -73,4 +73,24 @@ class SubscriberWebTest extends TestCase
             ->assertRedirect('/subscribers/create')
             ->assertSessionHasErrors('emails.0');
     }
+
+    public function test_only_the_admin_lifts_the_limits_with_unlimited(): void
+    {
+        $admin = User::factory()->create();
+        $data = ['name' => 'Ana', 'emails' => ['ana@example.com'], 'regions' => ['CUSCO', 'PUNO', 'LIMA', 'PIURA']];
+
+        $this->actingAs($admin)->post('/subscribers', $data)->assertSessionHasErrors('regions');
+        $this->actingAs($admin)->post('/subscribers', [...$data, 'unlimited' => '1'])->assertRedirect();
+        $this->assertTrue(Subscriber::firstWhere('name', 'Ana')->unlimited);
+    }
+
+    public function test_app_usage_page_lists_subscribers_and_top_searches(): void
+    {
+        Subscriber::create(['name' => 'Ana', 'emails' => ['ana@example.com'], 'keywords' => ['Cemento'], 'regions' => ['CUSCO'],
+            'paid_until' => today()->addDays(3), 'app_seen_at' => now()]);
+        Subscriber::create(['name' => 'Beto', 'emails' => ['beto@example.com'], 'keywords' => ['cemento', 'arena'], 'paid_until' => today()->addDays(3)]);
+
+        $this->actingAs(User::factory()->create())->get('/uso-app')
+            ->assertOk()->assertSeeInOrder(['Ana', 'Beto'])->assertSee('cemento')->assertSee('Los avisos push están apagados');
+    }
 }

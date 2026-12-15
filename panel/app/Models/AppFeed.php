@@ -9,11 +9,11 @@ use Illuminate\Support\Str;
 /** Lo último que el bot encontró para un suscriptor, tal como lo muestra la app móvil. */
 class AppFeed extends Model
 {
-    protected $fillable = ['subscriber_id', 'generated_at', 'purchases', 'jobs'];
+    protected $fillable = ['subscriber_id', 'generated_at', 'purchases', 'jobs', 'notified'];
 
     protected function casts(): array
     {
-        return ['generated_at' => 'datetime', 'purchases' => 'array', 'jobs' => 'array'];
+        return ['generated_at' => 'datetime', 'purchases' => 'array', 'jobs' => 'array', 'notified' => 'array'];
     }
 
     public function subscriber(): BelongsTo
@@ -21,7 +21,7 @@ class AppFeed extends Model
         return $this->belongsTo(Subscriber::class);
     }
 
-    /** La app nunca muestra cotizaciones de la UNIQ: ni las del portal de la UNIQ ni sus procesos en el SEACE. */
+    /** Cotizaciones de la UNIQ (las de su portal y sus procesos en el SEACE): la app solo las muestra a quien las eligió. */
     public static function isUniq(array $item): bool
     {
         $source = Str::upper(Str::ascii((string) ($item['fuente'] ?? '')));

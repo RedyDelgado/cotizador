@@ -5,7 +5,8 @@ import '../api.dart';
 import '../models.dart';
 import '../widgets.dart';
 
-/// Qué quiere recibir: cotizaciones del Estado (SEACE), ofertas de empleo o ambas. La UNIQ no se ofrece.
+/// Qué quiere recibir: cotizaciones del Estado (SEACE, y si quiere las de la UNIQ), ofertas de empleo o ambas,
+/// dentro de los límites de cada lista (el administrador puede quitárselos).
 class PreferencesScreen extends StatefulWidget {
   final Account account;
   const PreferencesScreen({super.key, required this.account});
@@ -23,9 +24,11 @@ class _PreferencesScreenState extends State<PreferencesScreen> {
   static String? _noUniq(String v) {
     final u = v.toUpperCase();
     return RegExp(r'\bUNIQ\b').hasMatch(u) || u.contains('INTERCULTURAL DE QUILLABAMBA')
-        ? 'Las cotizaciones de la UNIQ no están disponibles en la app.'
+        ? 'Para la UNIQ activa «Cotizaciones de la UNIQ» más abajo.'
         : null;
   }
+
+  int? _max(String key) => widget.account.limits[key];
 
   @override
   void dispose() {
@@ -73,12 +76,14 @@ class _PreferencesScreenState extends State<PreferencesScreen> {
               label: 'Palabras clave',
               hint: 'Ej.: cemento, "sistema académico"',
               values: _p.keywords,
+              max: _max('keywords'),
               onChanged: (v) => setState(() => _p.keywords = v),
             ),
             const SizedBox(height: 16),
             RegionEditor(
               label: 'Regiones (las palabras se buscan solo ahí; sin regiones, en todo el país)',
               values: _p.regions,
+              max: _max('regions'),
               onChanged: (v) => setState(() => _p.regions = v),
             ),
             const SizedBox(height: 16),
@@ -86,12 +91,18 @@ class _PreferencesScreenState extends State<PreferencesScreen> {
               label: 'Entidades que sigues (todo lo que publiquen)',
               hint: 'Ej.: UGEL LA CONVENCION',
               values: _p.entities,
+              max: _max('entities'),
               validate: _noUniq,
               onChanged: (v) => setState(() => _p.entities = v),
             ),
             const SizedBox(height: 8),
-            Text('Las cotizaciones de la UNIQ no están disponibles en la app.',
-                style: t.textTheme.bodySmall?.copyWith(color: t.colorScheme.onSurfaceVariant)),
+            SwitchListTile(
+              contentPadding: EdgeInsets.zero,
+              title: const Text('Cotizaciones de la UNIQ'),
+              subtitle: const Text('Las cotizaciones en línea de la Universidad Nacional Intercultural de Quillabamba'),
+              value: _p.uniq,
+              onChanged: (v) => setState(() => _p.uniq = v),
+            ),
           ],
         ),
         const SizedBox(height: 12),
@@ -106,12 +117,14 @@ class _PreferencesScreenState extends State<PreferencesScreen> {
               label: 'Palabras del puesto',
               hint: 'Ej.: ingeniero civil, docente',
               values: _p.jobKeywords,
+              max: _max('job_keywords'),
               onChanged: (v) => setState(() => _p.jobKeywords = v),
             ),
             const SizedBox(height: 16),
             RegionEditor(
               label: 'Regiones de empleo',
               values: _p.jobRegions,
+              max: _max('job_regions'),
               onChanged: (v) => setState(() => _p.jobRegions = v),
             ),
             const SizedBox(height: 16),

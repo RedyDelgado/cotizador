@@ -2,6 +2,8 @@ import 'package:material_ui/material_ui.dart';
 
 import '../api.dart';
 import '../background.dart';
+import '../favorites.dart';
+import '../push.dart';
 import '../config.dart';
 import '../models.dart';
 import '../theme.dart';
@@ -31,12 +33,15 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
   void initState() {
     super.initState();
     WidgetsBinding.instance.addObserver(this);
+    Push.onNews = () => _load(quiet: true); // llegó un aviso: se recarga
+    Favorites.load();
     _load();
   }
 
   @override
   void dispose() {
     WidgetsBinding.instance.removeObserver(this);
+    Push.onNews = null;
     super.dispose();
   }
 
@@ -88,6 +93,7 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
     final tabs = <(String, IconData, List<FeedItem>, bool)>[
       if (p.purchasesEnabled) ('Cotizaciones', Icons.request_quote_outlined, _feed?.purchases ?? const [], false),
       if (p.jobsEnabled) ('Empleos', Icons.work_outline, _feed?.jobs ?? const [], true),
+      ('Guardados', Icons.bookmark_border, const <FeedItem>[], false),
     ];
     return DefaultTabController(
       length: tabs.length,
@@ -114,8 +120,13 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
               ? TabBar(tabs: [
                   for (final t in tabs)
                     Tab(
-                      icon: Icon(t.$2),
-                      text: '${t.$1}${t.$3.where((i) => i.isNew).isNotEmpty ? ' (${t.$3.where((i) => i.isNew).length})' : ''}',
+                      // lo nuevo, como globo sobre el ícono (el texto no se corta)
+                      icon: Badge(
+                        isLabelVisible: t.$3.any((i) => i.isNew),
+                        label: Text('${t.$3.where((i) => i.isNew).length}'),
+                        child: Icon(t.$2),
+                      ),
+                      text: t.$1,
                     ),
                 ])
               : null,
@@ -129,10 +140,13 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
                       ? _Inactive(account: _account, message: _error ?? '', onRetry: _load)
                       : _error != null && _feed == null
                           ? _Message(icon: Icons.cloud_off, text: _error!, action: 'Reintentar', onAction: _load)
-                          : tabs.isEmpty
+                          : !p.purchasesEnabled && !p.jobsEnabled
                               ? _Message(icon: Icons.tune, text: 'Elige qué quieres recibir.', action: 'Configurar', onAction: _openPreferences)
                               : TabBarView(children: [
                                   for (final t in tabs)
+                                    if (t.$1 == 'Guardados')
+                                      const _Saved()
+                                    else
                                     _ItemList(
                                       items: t.$3,
                                       job: t.$4,
@@ -243,6 +257,32 @@ class _ItemList extends StatelessWidget {
       ),
     );
   }
+}
+
+/// Lo que guardó en este celular, lo que cierra antes primero.
+class _Saved extends StatelessWidget {
+  const _Saved();
+
+  @override
+  Widget build(BuildContext context) => ValueListenableBuilder(
+        valueListenable: Favorites.items,
+        builder: (context, map, _) {
+          final items = map.values.toList()
+            ..sort((a, b) => (a.closes ?? DateTime(2100)).compareTo(b.closes ?? DateTime(2100)));
+          if (items.isEmpty) {
+            return const Center(
+              child: Padding(
+                padding: EdgeInsets.all(32),
+                child: Text('Toca «Guardar» en una oportunidad u oferta para tenerla aquí. Te avisamos un día antes de que cierre.',
+                    textAlign: TextAlign.center),
+              ),
+            );
+          }
+          return ListView(padding: const EdgeInsets.only(top: 8, bottom: 24), children: [
+            for (final i in items) ItemCard(item: i, job: i.salary.isNotEmpty || i.source == 'SERVIR' || i.source.contains('Empleo')),
+          ]);
+        },
+      );
 }
 
 class _Inactive extends StatelessWidget {

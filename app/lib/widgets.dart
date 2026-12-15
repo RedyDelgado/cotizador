@@ -3,6 +3,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:url_launcher/url_launcher.dart';
 
 import 'api.dart';
+import 'favorites.dart';
 import 'models.dart';
 import 'theme.dart';
 
@@ -167,6 +168,7 @@ class ItemCard extends StatelessWidget {
               if (fecha.isNotEmpty)
                 Text(fecha, style: t.textTheme.labelMedium?.copyWith(color: item.closingSoon ? s.error : s.onSurfaceVariant)),
             ]),
+            _Actions(item: item, job: job, money: money, fecha: fecha),
             if (!job && (item.bases != null || item.code.isNotEmpty))
               Wrap(spacing: 8, children: [
                 if (item.bases != null)
@@ -188,6 +190,59 @@ class ItemCard extends StatelessWidget {
   }
 }
 
+/// Guardar en favoritos (con recordatorio un día antes del cierre) y compartir por WhatsApp.
+class _Actions extends StatelessWidget {
+  final FeedItem item;
+  final bool job;
+  final String money;
+  final String fecha;
+  const _Actions({required this.item, required this.job, required this.money, required this.fecha});
+
+  String _text() => [
+        '*${oracion(item.title)}*',
+        if (item.entity.isNotEmpty) nombrePropio(item.entity),
+        if (item.place.isNotEmpty) lugarBonito(item.place),
+        [money, fecha].where((x) => x.isNotEmpty).join(' · '),
+        if (item.url != null) item.url!,
+        '— Visto en NEOESTADO',
+      ].where((x) => x.isNotEmpty).join('\n');
+
+  @override
+  Widget build(BuildContext context) {
+    final s = Theme.of(context).colorScheme;
+    return ValueListenableBuilder(
+      valueListenable: Favorites.items,
+      builder: (context, _, _) {
+        final saved = Favorites.has(item.id);
+        return Row(children: [
+          TextButton.icon(
+            onPressed: () async {
+              await Favorites.toggle(item);
+              if (!context.mounted) return;
+              ScaffoldMessenger.of(context)
+                ..hideCurrentSnackBar()
+                ..showSnackBar(SnackBar(
+                  content: Text(saved
+                      ? 'Quitado de tus favoritos.'
+                      : item.closes != null
+                          ? 'Guardado. Te avisamos un día antes de que cierre.'
+                          : 'Guardado en tus favoritos.'),
+                ));
+            },
+            icon: Icon(saved ? Icons.bookmark : Icons.bookmark_border, size: 20, color: saved ? s.primary : null),
+            label: Text(saved ? 'Guardado' : 'Guardar'),
+          ),
+          TextButton.icon(
+            onPressed: () => openUrl(context, 'https://wa.me/?text=${Uri.encodeComponent(_text())}'),
+            icon: const Icon(Icons.share_outlined, size: 20),
+            label: const Text('Compartir'),
+          ),
+        ]);
+      },
+    );
+  }
+}
+
 /// Lista editable de palabras (chips): escribir y «Agregar», tocar la x para quitar.
 class TagEditor extends StatefulWidget {
   final String label;
@@ -195,7 +250,10 @@ class TagEditor extends StatefulWidget {
   final List<String> values;
   final ValueChanged<List<String>> onChanged;
   final String? Function(String)? validate;
-  const TagEditor({super.key, required this.label, required this.hint, required this.values, required this.onChanged, this.validate});
+
+  /// Cuántas puede tener (null = sin límite).
+  final int? max;
+  const TagEditor({super.key, required this.label, required this.hint, required this.values, required this.onChanged, this.validate, this.max});
 
   @override
   State<TagEditor> createState() => _TagEditorState();
@@ -216,6 +274,11 @@ class _TagEditorState extends State<TagEditor> {
       }
       if (!next.any((v) => v.toLowerCase() == p.toLowerCase())) next.add(p);
     }
+    final max = widget.max;
+    if (max != null && next.length > max) {
+      setState(() => _error = 'Puedes seguir hasta $max. Quita alguna para agregar otra.');
+      return;
+    }
     _c.clear();
     setState(() => _error = null);
     widget.onChanged(next);
@@ -230,7 +293,8 @@ class _TagEditorState extends State<TagEditor> {
   @override
   Widget build(BuildContext context) {
     return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-      Text(widget.label, style: Theme.of(context).textTheme.labelLarge),
+      Text(widget.max == null ? widget.label : '${widget.label} · ${widget.values.length} de ${widget.max}',
+          style: Theme.of(context).textTheme.labelLarge),
       const SizedBox(height: 6),
       if (widget.values.isNotEmpty)
         Wrap(spacing: 6, runSpacing: 6, children: [
@@ -258,9 +322,16 @@ class RegionEditor extends StatelessWidget {
   final String label;
   final List<String> values;
   final ValueChanged<List<String>> onChanged;
-  const RegionEditor({super.key, required this.label, required this.values, required this.onChanged});
+
+  /// Cuántas puede tener (null = sin límite).
+  final int? max;
+  const RegionEditor({super.key, required this.label, required this.values, required this.onChanged, this.max});
 
   Future<void> _pick(BuildContext context) async {
+    if (max != null && values.length >= max!) {
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('Puedes seguir hasta $max regiones. Quita una para agregar otra.')));
+      return;
+    }
     final List<Region> regions;
     try {
       regions = await Api.instance.regions();
@@ -282,7 +353,7 @@ class RegionEditor extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-      Text(label, style: Theme.of(context).textTheme.labelLarge),
+      Text(max == null ? label : '$label · ${values.length} de $max', style: Theme.of(context).textTheme.labelLarge),
       const SizedBox(height: 6),
       Wrap(spacing: 6, runSpacing: 6, children: [
         for (final v in values) InputChip(label: Text(lugarBonito(v)), onDeleted: () => onChanged([...values]..remove(v))),

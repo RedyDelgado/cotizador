@@ -1,0 +1,29 @@
+{
+  "project_info": {
+    "project_number": "647097534817",
+    "project_id": "neoestado-app",
+    "storage_bucket": "neoestado-app.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:647097534817:android:16d2e5f8b7c127a35edd20",
+        "android_client_info": {
+          "package_name": "pe.neoestado.app"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyAo_8gkRVUkR7siAu58wSPLYhC_Jf6hAm8"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}

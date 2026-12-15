@@ -28,6 +28,7 @@ import requests
 from requests.adapters import HTTPAdapter
 from urllib3.util.retry import Retry
 
+import descarga
 import empleos
 import informe
 import seace
@@ -35,7 +36,8 @@ import uniq
 
 UA = "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/128.0 Safari/537.36"
 DIR = Path(__file__).resolve().parent
-ESTADO = DIR / "data" / "estado.json"
+# NEOESTADO_ESTADO: el recolector de la PC guarda su estado aparte del de las pruebas locales
+ESTADO = Path(os.environ["NEOESTADO_ESTADO"]) if os.environ.get("NEOESTADO_ESTADO") else DIR / "data" / "estado.json"
 LOG = DIR / "logs" / "bot.log"
 
 log = logging.getLogger("cotizbot")
@@ -45,7 +47,7 @@ log = logging.getLogger("cotizbot")
 
 def cargar_env():
     """Lee .env (KEY=VALOR) sin sobrescribir variables ya definidas."""
-    ruta = DIR / ".env"
+    ruta = Path(os.environ["NEOESTADO_ENV"]) if os.environ.get("NEOESTADO_ENV") else DIR / ".env"
     if not ruta.exists():
         return
     for linea in ruta.read_text("utf-8").splitlines():
@@ -140,7 +142,9 @@ def guardar_estado(estado, ahora):
 def descargar_uniq(s, ahora):
     """(convocatorias, error): se descarga una sola vez y cada perfil trabaja con su copia."""
     try:
-        convs = uniq.obtener_convocatorias(s, ahora)  # cada fila del informe enlaza su TDR/EETT: no se descarga
+        if "uniq" not in s.compartido:  # puede venir en la descarga del recolector
+            s.compartido["uniq"] = uniq.obtener_convocatorias(s, ahora)  # cada fila enlaza su TDR/EETT
+        convs = s.compartido["uniq"]
     except Exception as e:
         log.exception("Falló la fuente UNIQ")
         return None, e
@@ -419,7 +423,7 @@ def perfiles_del_panel(pendientes=False):
     if not (os.environ.get("PANEL_URL") and os.environ.get("PANEL_TOKEN")):
         return None
     try:
-        r = requests.get(os.environ["PANEL_URL"].rstrip("/") + "/api/bot/profiles", headers=_cabeceras_panel(), timeout=30,
+        r = requests.get(os.environ["PANEL_URL"].rstrip("/") + "/api/bot/profiles", headers=_cabeceras_panel(), verify=descarga._verificar(), timeout=30,
                          params={"pending": 1} if pendientes else None)
         r.raise_for_status()
         filas = r.json()["data"]
@@ -459,7 +463,7 @@ def informar_envio(perfil, tipo, correo, telegram, detalle=""):
     if perfil.get("legacy") or not (os.environ.get("PANEL_URL") and os.environ.get("PANEL_TOKEN")):
         return
     try:
-        requests.post(os.environ["PANEL_URL"].rstrip("/") + "/api/bot/delivery", headers=_cabeceras_panel(), timeout=15,
+        requests.post(os.environ["PANEL_URL"].rstrip("/") + "/api/bot/delivery", headers=_cabeceras_panel(), verify=descarga._verificar(), timeout=15,
                       json={"nombre": perfil["nombre"], "clave": perfil.get("clave") or perfil["nombre"], "tipo": tipo,
                             "correo": correo, "telegram": telegram, "detalle": (detalle or "")[:500]})
     except Exception as e:
@@ -470,16 +474,17 @@ def _fecha_iso(valor):
     return valor.isoformat() if hasattr(valor, "isoformat") else (valor or None)
 
 
-def para_app(grupos, seguidas, zonas, grupos_empleo, ahora):
+def para_app(grupos, seguidas, zonas, grupos_empleo, ahora, convs=None):
     """Lo encontrado para un perfil, en el formato de la app móvil: ({compras}, {empleos}) como listas planas con el
-    grupo de cada ítem. La app no muestra nada de la UNIQ, así que aquí ni se manda."""
+    grupo de cada ítem. La UNIQ va en su propia sección y solo si el suscriptor la eligió (convs)."""
     compras, vistos = [], set()
-    secciones = [("palabra", informe.mostrar(f), items) for f, items in grupos] + \
+    secciones = [("uniq", "Cotizaciones de la UNIQ", [proceso_uniq(c) for c in convs or []])] + \
+                [("palabra", informe.mostrar(f), items) for f, items in grupos] + \
                 [("entidad", e, items) for e, items in seguidas] + \
                 [("region", informe.nombre_zona(z), items) for z, items in zonas]
     for seccion, grupo, items in secciones:
         for x in items:
-            if x.get("fuente") == "UNIQ" or x["id"] in vistos:
+            if (x.get("fuente") == "UNIQ" and seccion != "uniq") or x["id"] in vistos:
                 continue
             vistos.add(x["id"])
             compras.append({
@@ -507,7 +512,7 @@ def publicar_en_app(perfil, datos):
     if perfil.get("legacy") or not (os.environ.get("PANEL_URL") and os.environ.get("PANEL_TOKEN")):
         return
     try:
-        r = requests.post(os.environ["PANEL_URL"].rstrip("/") + "/api/bot/feed", headers=_cabeceras_panel(), timeout=30,
+        r = requests.post(os.environ["PANEL_URL"].rstrip("/") + "/api/bot/feed", headers=_cabeceras_panel(), verify=descarga._verificar(), timeout=30,
                           json={"nombre": perfil["nombre"], "clave": perfil.get("clave") or perfil["nombre"], **datos})
         r.raise_for_status()
     except Exception as e:
@@ -657,7 +662,7 @@ def generar(perfil, s, ahora, estado, uniq_base, uniq_error):
     ids_uniq = sorted(c["id"] for c in convs) if convs is not None else None
     resumen_telegram = informe.texto_telegram(ahora, perfil, convs, grupos, seguidas, zonas, grupos_empleo)
     return (asunto, texto, cuerpo, ids_uniq, seace_ids, seace_fallo or entidades_fallo or zonas_fallo,
-            empleo_ids, empleo_fallo, resumen_telegram, para_app(grupos, seguidas, zonas, grupos_empleo, ahora))
+            empleo_ids, empleo_fallo, resumen_telegram, para_app(grupos, seguidas, zonas, grupos_empleo, ahora, convs))
 
 
 def destinatarios_de_alerta(perfiles):
@@ -692,12 +697,109 @@ def tomar_cerrojo(esperar=0):
             time.sleep(5)
 
 
+ESPERA_DESCARGA = 90 * 60  # el informe de la mañana espera hasta hora y media a que llegue la descarga de la PC
+
+
+def usar_descarga(s, estado, ahora, esperar=False):
+    """Carga en la sesión lo que el recolector (en el Perú) descargó y subió al panel. Con esperar=True (el informe
+    de la mañana) espera a que llegue una descarga reciente. Devuelve la descarga usada o None (se consulta en vivo)."""
+    if not (os.environ.get("PANEL_URL") and os.environ.get("PANEL_TOKEN")):
+        return None
+    limite = time.monotonic() + (ESPERA_DESCARGA if esperar else 0)
+    while True:
+        try:
+            datos = descarga.bajar()
+        except Exception as e:
+            log.warning("No se pudo leer la descarga compartida del panel: %s", error_corto(e))
+            datos = None
+        if descarga.fresca(datos, datetime.now(uniq.LIMA)):
+            n = descarga.importar(s, datos, estado)
+            log.info("Se usa la descarga de %s hecha en %s (%d consultas)", f"{descarga.generado(datos):%d/%m %H:%M}",
+                     datos.get("origen", "?"), n)
+            return datos
+        if time.monotonic() >= limite:
+            if datos is not None:
+                log.warning("La última descarga es del %s: muy vieja; se consulta en vivo", f"{descarga.generado(datos):%d/%m %H:%M}")
+            else:
+                log.warning("No hay descarga compartida; se consulta en vivo")
+            return None
+        log.info("Esperando la descarga de la PC recolectora…")
+        time.sleep(300)
+
+
+RENOVAR_DESCARGA = 3 * 3600  # el recolector vuelve a bajar todo cada 3 horas (la app se actualiza con eso)
+
+
+def recolectar(perfiles, ahora):
+    """Desde una IP del Perú: descarga una vez lo que necesitan los perfiles activos y lo sube al panel. No envía nada
+    ni marca nada como visto (solo guarda las cachés de ubicación). Pensado para correr cada 15 minutos: si la última
+    descarga tiene menos de 3 horas y cubre a todos (con su configuración de hoy), no hace nada; si falta alguien
+    (un suscriptor nuevo o que cambió lo que busca), la completa solo para él."""
+    try:
+        previa = descarga.bajar()
+    except Exception as e:
+        log.warning("No se pudo leer la descarga anterior: %s", error_corto(e))
+        previa = None
+    reciente = previa is not None and (ahora - descarga.generado(previa)).total_seconds() < RENOVAR_DESCARGA
+    faltan = [p for p in perfiles if not descarga.cubre(previa, p)] if reciente else perfiles
+    if not faltan:
+        return 0
+    estado = cargar_estado()
+    s = sesion()
+    if reciente:
+        descarga.importar(s, previa, estado)
+        log.info("Completando la descarga para %s", ", ".join(p["nombre"] for p in faltan))
+    else:
+        previa = None
+    if any(x["uniq"] for x in faltan):
+        descargar_uniq(s, ahora)
+    errores = 0
+    for perfil in faltan:
+        try:
+            log.info("Recolectando para %s", perfil["nombre"])
+            generar(perfil, s, ahora, estado, s.compartido.get("uniq"), None)
+        except Exception:
+            errores += 1
+            log.exception("Falló la recolección de [%s]", perfil["nombre"])
+    datos = descarga.exportar(s, estado, ahora, [p for p in faltan], previa)
+    tamano = descarga.subir(datos)
+    guardar_estado(estado, ahora)
+    log.info("Descarga subida al panel: %d consultas, %.1f MB comprimidos", len(datos["gets"]), tamano / 1e6)
+    print(f"Descarga subida: {len(datos['gets'])} consultas, {tamano / 1e6:.1f} MB, {len(faltan)} perfiles, {errores} con error")
+    return 1 if errores == len(faltan) else 0
+
+
+ESPERA_PENDIENTE = 60 * 60  # un pendiente que la descarga aún no cubre espera hasta 1 hora a la PC recolectora
+
+
+def listos_para_enviar(perfiles, usada, estado, ahora):
+    """Pendientes (pago nuevo, cambio de configuración) a los que ya se les puede armar el informe: la descarga los
+    cubre o ya esperaron una hora (la PC recolectora puede estar apagada: mejor algo que nada)."""
+    esperando = estado.setdefault("pendientes_desde", {})
+    listos = []
+    for p in perfiles:
+        clave = p.get("clave") or p["nombre"]
+        desde = datetime.fromisoformat(esperando.setdefault(clave, ahora.isoformat()))
+        if descarga.cubre(usada, p) or (ahora - desde).total_seconds() >= ESPERA_PENDIENTE:
+            listos.append(p)
+            esperando.pop(clave, None)
+    vigentes = {p.get("clave") or p["nombre"] for p in perfiles}
+    for clave in list(esperando):
+        if clave not in vigentes:
+            del esperando[clave]
+    return listos
+
+
 def main():
     p = argparse.ArgumentParser(description="Informe diario de oportunidades: UNIQ y SEACE, uno por perfil.")
     p.add_argument("--dry-run", action="store_true", help="imprime los informes en consola; no envía ni actualiza el estado")
     p.add_argument("--html-preview", action="store_true",
                    help="guarda el HTML en preview.html (preview_<perfil>.html si hay varios); no envía")
     p.add_argument("--perfil", help="genera solo el perfil con ese nombre")
+    p.add_argument("--recolectar", action="store_true",
+                   help="(en una PC del Perú) descarga una vez lo que necesitan todos los perfiles y lo sube al panel; no envía")
+    p.add_argument("--solo-app", action="store_true",
+                   help="si hay una descarga nueva, actualiza solo la app de cada suscriptor (sin correo ni Telegram)")
     p.add_argument("--pendientes", action="store_true",
                    help="envía solo a quienes el panel pidió enviar ya (primer pago, reactivación, «Enviar ahora»); "
                         "pensado para correr cada pocos minutos: sin pendientes termina enseguida")
@@ -720,9 +822,9 @@ def main():
     if args.pendientes and not (os.environ.get("PANEL_URL") and os.environ.get("PANEL_TOKEN")):
         print("--pendientes necesita PANEL_URL y PANEL_TOKEN (el panel de suscriptores).", file=sys.stderr)
         return 1
-    if not tomar_cerrojo(esperar=0 if args.pendientes else 3600):
-        if args.pendientes:
-            return 0  # vuelve a intentarlo en 5 minutos
+    if not tomar_cerrojo(esperar=0 if (args.pendientes or args.recolectar or args.solo_app) else 3600):
+        if args.pendientes or args.recolectar or args.solo_app:
+            return 0  # vuelve a intentarlo en unos minutos
         log.error("Otra ejecución tuvo el candado más de una hora; el informe diario no salió")
         fallos.append("El informe diario no salió: otra ejecución del bot no terminó en una hora.")
         avisar([])
@@ -742,6 +844,8 @@ def main():
             return 1
     else:
         perfiles = [x for x in perfiles if not x.get("pausado")]
+        if args.recolectar:
+            return recolectar(perfiles, ahora) if perfiles else 0
         if not perfiles:
             if not args.pendientes:  # (cada pocos minutos no hay pendientes: sin ruido en el log)
                 log.info("Todos los perfiles están pausados; no hay nada que enviar")
@@ -750,6 +854,30 @@ def main():
     try:
         estado = cargar_estado()
         s = sesion()
+        diario = not (args.pendientes or args.perfil or args.solo_app or sin_envio)
+        usada = usar_descarga(s, estado, ahora, esperar=diario)
+        if args.pendientes:
+            perfiles = listos_para_enviar(perfiles, usada, estado, ahora)
+            guardar_estado(estado, ahora)
+            if not perfiles:
+                return 0
+        if args.solo_app:
+            if usada is None or usada["generado"] <= estado.get("app_descarga", ""):
+                return 0  # nada nuevo desde la última actualización de la app
+            uniq_base, uniq_error = descargar_uniq(s, ahora) if any(x["uniq"] for x in perfiles) else (None, None)
+            for perfil in perfiles:
+                try:
+                    publicar_en_app(perfil, generar(perfil, s, ahora, estado, uniq_base, uniq_error)[9])
+                except Exception:
+                    log.exception("No se pudo actualizar la app de [%s]", perfil["nombre"])
+            estado["app_descarga"] = usada["generado"]
+            guardar_estado(estado, ahora)
+            log.info("App actualizada con la descarga de %s", usada["generado"])
+            return 0
+        if diario and usada is None:
+            fallos.append("El informe salió sin la descarga de la PC recolectora (no llegó a tiempo): el SEACE y SERVIR "
+                          "bloquean la IP del VPS, así que es probable que falten resultados. Revisa que la PC esté "
+                          "encendida y la tarea «NEOESTADO recolector» activa.")
         uniq_base, uniq_error = descargar_uniq(s, ahora) if any(x["uniq"] for x in perfiles) else (None, None)
         tipo = "pendiente" if args.pendientes else "manual" if args.perfil else "diario"  # para el módulo «Envíos»
         for perfil in perfiles:

@@ -22,6 +22,7 @@ x-panel: &panel
     SESSION_SECURE_COOKIE: "true"
     PHP_CLI_SERVER_WORKERS: "4"
     APP_APK_PATH: /data/NEOESTADO.apk  # la app de Android que se descarga en https://IP:8443/app
+    BOT_SNAPSHOT_PATH: /data/bot-descarga.json.gz  # lo que sube el recolector (PC en el Perú) y lee el bot
   volumes:
     - neoestado-panel-data:/data    # base SQLite, clave de la aplicación
   networks: [neoestado]

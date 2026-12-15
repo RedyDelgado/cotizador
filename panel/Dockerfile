@@ -11,7 +11,8 @@ RUN npm run build
 FROM php:8.4-cli-alpine
 
 RUN apk add --no-cache git unzip \
-    && docker-php-ext-install bcmath pcntl
+    && docker-php-ext-install bcmath pcntl \
+    && printf 'post_max_size=64M\nupload_max_filesize=64M\nmemory_limit=512M\n' > /usr/local/etc/php/conf.d/neoestado.ini
 COPY --from=composer:2 /usr/bin/composer /usr/bin/composer
 
 WORKDIR /app

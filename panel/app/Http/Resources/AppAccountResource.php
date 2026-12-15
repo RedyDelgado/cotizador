@@ -8,7 +8,7 @@ use Illuminate\Http\Resources\Json\JsonResource;
 
 /**
  * La cuenta tal como la ve el suscriptor en la app: su vigencia y lo que eligió recibir.
- * No incluye la UNIQ: la app no la ofrece.
+ * Incluye los límites de cada lista (null = sin límite, lo marca el administrador).
  *
  * @mixin Subscriber
  */
@@ -30,12 +30,15 @@ class AppAccountResource extends JsonResource
             'days_per_payment' => config('panel.days'),
             'currency' => config('panel.currency'),
             'telegram_linked' => (bool) $this->telegram_chat_id,
+            'unlimited' => $this->unlimited,
+            'limits' => $this->limits(),
             'preferences' => [
                 'purchases' => [
                     'enabled' => $this->wants_purchases,
                     'keywords' => $this->keywords ?? [],
                     'regions' => $this->regions ?? [],
                     'entities' => $this->entities ?? [],
+                    'uniq' => $this->include_uniq,
                 ],
                 'jobs' => [
                     'enabled' => $this->wants_jobs,

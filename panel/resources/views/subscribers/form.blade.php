@@ -48,6 +48,10 @@
                     <input type="checkbox" name="include_uniq" value="1" @checked(old('include_uniq', $subscriber->include_uniq)) class="mt-1 rounded">
                     <span class="text-sm"><b>Cotizaciones de la UNIQ</b><br><span class="text-slate-500">Las cotizaciones en línea de la Universidad de Quillabamba.</span></span>
                 </label>
+                <label class="flex items-start gap-3 rounded-xl border border-amber-200 bg-amber-50/50 p-3 sm:col-span-2">
+                    <input type="checkbox" name="unlimited" value="1" @checked(old('unlimited', $subscriber->unlimited)) class="mt-1 rounded">
+                    <span class="text-sm"><b>Sin límites</b><br><span class="text-slate-500">Normalmente cada suscriptor sigue hasta {{ config('panel.limits.keywords') }} palabras clave, {{ config('panel.limits.regions') }} regiones y {{ config('panel.limits.entities') }} entidades (y {{ config('panel.limits.job_keywords') }} palabras y {{ config('panel.limits.job_regions') }} regiones de empleo). Márcalo para quitarle esos topes; solo tú puedes hacerlo.</span></span>
+                </label>
             </div>
         </section>
 

@@ -37,7 +37,7 @@ abstract class SubscriberRequest extends FormRequest
             }
             $clean[$field] = $items;
         }
-        foreach (['include_uniq', 'full_report', 'paused'] as $flag) {
+        foreach (['include_uniq', 'full_report', 'paused', 'unlimited'] as $flag) {
             $clean[$flag] = $this->boolean($flag);
         }
         if ($this->has('job_min_salary')) {
@@ -48,7 +48,9 @@ abstract class SubscriberRequest extends FormRequest
 
     public function rules(): array
     {
-        $words = ['nullable', 'array', 'max:60'];
+        // límites por suscriptor, salvo que el administrador lo marque «sin límites»
+        $limits = $this->boolean('unlimited') ? [] : config('panel.limits');
+        $list = fn (string $key) => ['nullable', 'array', 'max:'.($limits[$key] ?? 60)];
         $word = ['string', 'max:80'];
 
         return [
@@ -56,12 +58,13 @@ abstract class SubscriberRequest extends FormRequest
             'note' => ['nullable', 'string', 'max:120'],
             'emails' => ['required', 'array', 'min:1', 'max:20'],
             'emails.*' => ['email:rfc', 'max:120'],
-            'keywords' => $words, 'keywords.*' => $word,
-            'entities' => $words, 'entities.*' => $word,
-            'regions' => $words, 'regions.*' => [new ValidRegion],
+            'keywords' => $list('keywords'), 'keywords.*' => $word,
+            'entities' => $list('entities'), 'entities.*' => $word,
+            'regions' => $list('regions'), 'regions.*' => [new ValidRegion],
             'include_uniq' => ['boolean'],
-            'job_keywords' => $words, 'job_keywords.*' => $word,
-            'job_regions' => $words, 'job_regions.*' => [new ValidRegion],
+            'unlimited' => ['boolean'],
+            'job_keywords' => $list('job_keywords'), 'job_keywords.*' => $word,
+            'job_regions' => $list('job_regions'), 'job_regions.*' => [new ValidRegion],
             'job_min_salary' => ['nullable', 'integer', 'min:0', 'max:1000000'],
             'full_report' => ['boolean'],
             'paused' => ['boolean'],
@@ -91,6 +94,11 @@ abstract class SubscriberRequest extends FormRequest
             'emails.min' => 'Agrega al menos un correo.',
             'emails.*.email' => 'El correo «:input» no es válido.',
             'job_min_salary.integer' => 'El sueldo mínimo tiene que ser un número entero.',
+            'keywords.max' => 'Máximo :max palabras clave (marca «Sin límites» para permitir más).',
+            'entities.max' => 'Máximo :max entidades (marca «Sin límites» para permitir más).',
+            'regions.max' => 'Máximo :max regiones (marca «Sin límites» para permitir más).',
+            'job_keywords.max' => 'Máximo :max palabras de empleo (marca «Sin límites» para permitir más).',
+            'job_regions.max' => 'Máximo :max regiones de empleo (marca «Sin límites» para permitir más).',
         ];
     }
 

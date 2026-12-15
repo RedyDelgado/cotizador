@@ -5,8 +5,10 @@ namespace App\Http\Controllers\Api\App;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\AppPreferencesRequest;
 use App\Http\Resources\AppAccountResource;
+use App\Models\AppDevice;
 use App\Models\AppFeed;
 use App\Models\Subscriber;
+use App\Support\Push;
 use App\Support\Regions;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -32,7 +34,7 @@ class AccountController extends Controller
         return new AppAccountResource($subscriber);
     }
 
-    /** Lo último que encontró el bot, solo de lo que eligió y nunca de la UNIQ. Sin servicio vigente no hay resultados. */
+    /** Lo último que encontró el bot, solo de lo que eligió (la UNIQ, si la eligió). Sin servicio vigente no hay resultados. */
     public function feed(Request $request): JsonResponse
     {
         $subscriber = $this->subscriber($request);
@@ -44,8 +46,10 @@ class AccountController extends Controller
             return response()->json(['message' => $message, 'account' => new AppAccountResource($subscriber)], 402);
         }
 
+        $subscriber->forceFill(['app_seen_at' => now()])->saveQuietly(); // para el módulo «Uso de la app» del panel
         $feed = $subscriber->appFeed;
-        $keep = fn (array $items) => array_values(array_filter($items, fn ($item) => is_array($item) && ! AppFeed::isUniq($item)));
+        $wantsUniq = $subscriber->include_uniq;
+        $keep = fn (array $items) => array_values(array_filter($items, fn ($item) => is_array($item) && ($wantsUniq || ! AppFeed::isUniq($item))));
 
         return response()->json([
             'generated_at' => $feed?->generated_at?->toIso8601String(),
@@ -53,6 +57,29 @@ class AccountController extends Controller
             'jobs' => $feed && $subscriber->wants_jobs ? $keep($feed->jobs ?? []) : [],
             'pending' => (bool) $subscriber->send_now,
         ]);
+    }
+
+    /** El celular se registra para recibir avisos (token de Firebase); el mismo token pasa al último que entró. */
+    public function registerDevice(Request $request): JsonResponse
+    {
+        $data = $request->validate([
+            'token' => ['required', 'string', 'max:255'],
+            'platform' => ['nullable', 'in:android,ios'],
+        ]);
+        $subscriber = $this->subscriber($request);
+        AppDevice::updateOrCreate(['token' => $data['token']], [
+            'subscriber_id' => $subscriber->id, 'platform' => $data['platform'] ?? 'android', 'last_seen_at' => now(),
+        ]);
+
+        return response()->json(['ok' => true, 'push' => Push::enabled()]);
+    }
+
+    public function forgetDevice(Request $request): JsonResponse
+    {
+        $data = $request->validate(['token' => ['required', 'string', 'max:255']]);
+        $this->subscriber($request)->devices()->where('token', $data['token'])->delete();
+
+        return response()->json(['ok' => true]);
     }
 
     /** Departamentos y provincias del SEACE, para elegir regiones. */

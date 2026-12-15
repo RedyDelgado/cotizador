@@ -459,7 +459,7 @@ class RespuestaPanel:
 
 
 pedidos, requests_get = [], bot.requests.get
-bot.requests.get = lambda url, headers=None, timeout=0, params=None: (pedidos.append((url, headers, params)), RespuestaPanel())[1]
+bot.requests.get = lambda url, headers=None, timeout=0, params=None, **_: (pedidos.append((url, headers, params)), RespuestaPanel())[1]
 os.environ.update(PANEL_URL="http://panel:8000/", PANEL_TOKEN="tok")
 try:
     del_panel = bot.cargar_perfiles()
@@ -470,7 +470,7 @@ try:
     assert bot.cargar_perfiles(pendientes=True) and pedidos[-1][2] == {"pending": 1}   # «enviar ya»: pide solo los pendientes
     assert pedidos[0][2] is None
 
-    def panel_caido(url, headers=None, timeout=0, params=None):
+    def panel_caido(url, headers=None, timeout=0, params=None, **_):
         raise bot.requests.ConnectionError("sin conexión")
     bot.requests.get = panel_caido
     assert bot.cargar_perfiles(pendientes=True) == []      # sin panel no hay pendientes, y jamás se cae a perfiles.ini
@@ -527,7 +527,7 @@ debe_fallar("[a]\ncorreos = a@x.com\npalabras_clave = cemento\nvence = pronto\n"
 
 # Módulo «Envíos»: el bot informa al panel cómo le fue con cada suscriptor; sin panel configurado no hace nada.
 informes, requests_post_2 = [], bot.requests.post
-bot.requests.post = lambda url, json=None, headers=None, timeout=0: informes.append((url, json))
+bot.requests.post = lambda url, json=None, headers=None, timeout=0, **_: informes.append((url, json))
 try:
     bot.informar_envio({"nombre": "Ana", "clave": "ana-1"}, "diario", "enviado", "sin_vincular")
     assert informes == []                                                      # sin PANEL_URL/PANEL_TOKEN
@@ -602,4 +602,40 @@ for nombre in ("../x.ini", "perfiles-1.ini"):                   # solo se restau
 admin.INI.write_text("[roto\n", "utf-8")                        # un archivo roto se informa; el panel no se cae
 assert admin.leer()[0] == [] and "perfiles.ini" in admin.leer()[1]
 assert admin.lista_respaldos() and admin.lista_respaldos()[0]["perfiles"]
+# Descarga compartida: lo que baja el recolector (PC en el Perú) se reutiliza en el VPS sin volver a pedirlo.
+import descarga
+s_rec = bot.sesion()
+r_ok = bot.requests.Response(); r_ok.status_code, r_ok._content, r_ok.encoding = 200, b'{"a": 1}', "utf-8"
+r_403 = bot.requests.Response(); r_403.status_code, r_403._content = 403, b"no"
+s_rec._cache[("https://x/ok", (("p", "1"),))] = r_ok
+s_rec._cache[("https://x/403", ())] = r_403
+s_rec._cache[("https://x/error", ())] = RuntimeError("caído")
+hora = datetime(2026, 12, 15, 6, 50, tzinfo=uniq.LIMA)
+s_rec.compartido.update({"uniq": [{"id": "1", "limite": hora}], ("servir", "08", ""): [{"id": "s1"}], ("servir", "09", ""): RuntimeError("x")})
+perfil_a = {"nombre": "Ana", "clave": "ana-1", "palabras": ["cemento"], "regiones": [], "entidades": [], "uniq": False}
+paquete = json.loads(json.dumps(descarga.exportar(s_rec, {"lugares": {"p-1": "CUSCO"}}, hora, [perfil_a])))
+assert len(paquete["gets"]) == 1 and len(paquete["compartido"]) == 2           # solo lo que salió bien
+s_vps, estado_vps = bot.sesion(), {"lugares": {"p-2": "PUNO"}}
+assert descarga.importar(s_vps, paquete, estado_vps) == 1
+assert s_vps.get("https://x/ok", params={"p": 1}).json() == {"a": 1}          # sin red: sale de la descarga
+assert s_vps.compartido["uniq"][0]["limite"] == hora and s_vps.compartido[("servir", "08", "")] == [{"id": "s1"}]
+assert estado_vps["lugares"] == {"p-1": "CUSCO", "p-2": "PUNO"}
+assert descarga.cubre(paquete, perfil_a) and not descarga.cubre(paquete, dict(perfil_a, palabras=["arena"]))
+assert not descarga.cubre(None, perfil_a) and descarga.fresca(paquete, hora) and not descarga.fresca(paquete, hora.replace(hour=11))
+completada = descarga.exportar(s_vps, {}, hora.replace(hour=9), [dict(perfil_a, clave="beto")], paquete)
+assert completada["generado"] == paquete["generado"] and set(completada["perfiles"]) == {"ana-1", "beto"}
+# pendientes: se envía cuando la descarga cubre al perfil, o tras una hora de espera
+estado_p = {}
+assert bot.listos_para_enviar([perfil_a], paquete, estado_p, hora) == [perfil_a] and estado_p["pendientes_desde"] == {}
+otro = dict(perfil_a, clave="nuevo-2", palabras=["arena"])
+assert bot.listos_para_enviar([otro], paquete, estado_p, hora) == [] and "nuevo-2" in estado_p["pendientes_desde"]
+assert bot.listos_para_enviar([otro], paquete, estado_p, hora.replace(hour=8)) == [otro]
+# SEACE: palabras clave y entidades filtran un solo listado nacional, y cada perfil recibe su copia
+s_sea = bot.sesion()
+s_sea.compartido["menores_pais"] = [{"id": "m-1", "titulo": "ADQUISICION DE CEMENTO PORTLAND"}, {"id": "m-2", "titulo": "SERVICIO DE LIMPIEZA"}]
+copia = seace.menores(s_sea, "cemento", hora)
+assert [x["id"] for x in copia] == ["m-1"]
+copia[0]["nuevo"] = True
+assert "nuevo" not in s_sea.compartido["menores_pais"][0]
+
 print("OK")

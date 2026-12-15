@@ -21,6 +21,8 @@ Route::prefix('bot')->middleware(['auth:sanctum', 'abilities:bot', 'throttle:60,
     Route::post('sent', [BotController::class, 'sent']);
     Route::post('delivery', [BotController::class, 'delivery']);
     Route::post('feed', [BotController::class, 'feed']);
+    Route::get('snapshot', [BotController::class, 'snapshot']);
+    Route::post('snapshot', [BotController::class, 'storeSnapshot']);
 });
 
 // App móvil del suscriptor: entra con su correo registrado (código por correo o Google) y recibe un token con la habilidad "app".
@@ -34,6 +36,8 @@ Route::prefix('app')->group(function () {
         Route::put('preferences', [AccountController::class, 'updatePreferences']);
         Route::get('feed', [AccountController::class, 'feed']);
         Route::get('regions', [AccountController::class, 'regions']);
+        Route::post('device', [AccountController::class, 'registerDevice']);
+        Route::delete('device', [AccountController::class, 'forgetDevice']);
         Route::post('logout', [AuthController::class, 'logout']);
     });
 });

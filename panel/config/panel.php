@@ -23,5 +23,26 @@ return [
         'google_client_ids' => array_values(array_filter(array_map('trim', explode(',', (string) env('GOOGLE_CLIENT_IDS', ''))))),
     ],
 
+    // Bot: la descarga compartida que sube el recolector (PC en el Perú) y lee el bot del VPS.
+    'bot' => [
+        'snapshot_path' => env('BOT_SNAPSHOT_PATH', storage_path('app/bot-descarga.json.gz')),
+        'snapshot_max_mb' => 60,
+    ],
+
+    // Avisos push (Firebase Cloud Messaging): ruta al JSON de la cuenta de servicio; sin él no se envían.
+    'fcm' => [
+        'credentials' => env('FCM_CREDENTIALS'),
+    ],
+
+    // Lo que puede seguir cada suscriptor (para que el bot no se sobrecargue). El administrador puede marcar a
+    // alguien como «sin límites».
+    'limits' => [
+        'keywords' => 8,
+        'regions' => 3,
+        'entities' => 5,
+        'job_keywords' => 8,
+        'job_regions' => 3,
+    ],
+
     'payment_methods' => ['yape' => 'Yape', 'plin' => 'Plin', 'transferencia' => 'Transferencia', 'efectivo' => 'Efectivo', 'otro' => 'Otro'],
 ];

@@ -139,6 +139,16 @@ class Api {
 
   Future<Feed> feed() async => Feed.fromJson(await _send('GET', 'feed'));
 
+  /// Este celular recibe avisos push (token de Firebase).
+  Future<void> registerDevice(String token) async =>
+      _send('POST', 'device', body: {'token': token, 'platform': Platform.isIOS ? 'ios' : 'android'});
+
+  Future<void> forgetDevice(String token) async {
+    try {
+      await _send('DELETE', 'device', body: {'token': token});
+    } catch (_) {}
+  }
+
   List<Region>? _regions;
   Future<List<Region>> regions() async =>
       _regions ??= ((await _send('GET', 'regions'))['data'] as List).map((e) => Region.fromJson(e)).toList();

@@ -113,4 +113,22 @@ class BotApiTest extends TestCase
         $this->app['auth']->forgetGuards();
         $this->withToken('otro')->getJson('/api/bot/profiles')->assertUnauthorized();
     }
+
+    public function test_collector_uploads_the_shared_download_and_the_bot_reads_it(): void
+    {
+        @unlink(config('panel.bot.snapshot_path'));
+        Sanctum::actingAs(User::factory()->create(), ['bot']);
+        $this->getJson('/api/bot/snapshot')->assertNotFound();
+
+        $gzip = gzencode('{"version": 1}');
+        $this->call('POST', '/api/bot/snapshot', [], [], [], ['CONTENT_TYPE' => 'application/gzip', 'HTTP_ACCEPT' => 'application/json'], $gzip)
+            ->assertCreated();
+        $this->call('POST', '/api/bot/snapshot', [], [], [], ['CONTENT_TYPE' => 'application/gzip', 'HTTP_ACCEPT' => 'application/json'], 'no es gzip')
+            ->assertUnprocessable();
+        $this->assertSame($gzip, $this->get('/api/bot/snapshot')->assertOk()->streamedContent());
+
+        Sanctum::actingAs(User::factory()->create(), ['subscribers']);
+        $this->getJson('/api/bot/snapshot')->assertForbidden();
+        @unlink(config('panel.bot.snapshot_path'));
+    }
 }

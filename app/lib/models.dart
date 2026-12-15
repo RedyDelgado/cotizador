@@ -4,6 +4,7 @@ DateTime? _date(dynamic v) => v == null || v == '' ? null : DateTime.tryParse(v.
 
 class Preferences {
   bool purchasesEnabled;
+  bool uniq;
   List<String> keywords;
   List<String> regions;
   List<String> entities;
@@ -14,6 +15,7 @@ class Preferences {
 
   Preferences({
     required this.purchasesEnabled,
+    required this.uniq,
     required this.keywords,
     required this.regions,
     required this.entities,
@@ -28,6 +30,7 @@ class Preferences {
     final e = j['jobs'] as Map<String, dynamic>;
     return Preferences(
       purchasesEnabled: p['enabled'] == true,
+      uniq: p['uniq'] == true,
       keywords: _strings(p['keywords']),
       regions: _strings(p['regions']),
       entities: _strings(p['entities']),
@@ -39,7 +42,7 @@ class Preferences {
   }
 
   Map<String, dynamic> toJson() => {
-        'purchases': {'enabled': purchasesEnabled, 'keywords': keywords, 'regions': regions, 'entities': entities},
+        'purchases': {'enabled': purchasesEnabled, 'uniq': uniq, 'keywords': keywords, 'regions': regions, 'entities': entities},
         'jobs': {'enabled': jobsEnabled, 'keywords': jobKeywords, 'regions': jobRegions, 'min_salary': minSalary},
       };
 
@@ -57,6 +60,10 @@ class Account {
   final int daysPerPayment;
   final String currency;
   final bool telegramLinked;
+  final bool unlimited;
+
+  /// Cuánto puede seguir de cada lista (keywords, regions, entities, job_keywords, job_regions); null = sin límite.
+  final Map<String, int?> limits;
   final Preferences preferences;
 
   Account.fromJson(Map<String, dynamic> j)
@@ -70,6 +77,8 @@ class Account {
         daysPerPayment = (j['days_per_payment'] as num?)?.toInt() ?? 0,
         currency = j['currency'] ?? 'S/',
         telegramLinked = j['telegram_linked'] == true,
+        unlimited = j['unlimited'] == true,
+        limits = {for (final e in ((j['limits'] as Map?) ?? const {}).entries) e.key.toString(): (e.value as num?)?.toInt()},
         preferences = Preferences.fromJson(j['preferences'] as Map<String, dynamic>);
 }
 
@@ -92,9 +101,15 @@ class FeedItem {
   final DateTime? published;
   final bool open;
   final bool isNew;
+  final String section;
+
+  /// Tal como llegó (para guardarlo en favoritos).
+  final Map<String, dynamic> raw;
 
   FeedItem.fromJson(Map<String, dynamic> j)
-      : id = j['id']?.toString() ?? '',
+      : raw = j,
+        section = j['seccion']?.toString() ?? '',
+        id = j['id']?.toString() ?? '',
         group = j['grupo']?.toString() ?? '',
         source = j['fuente']?.toString() ?? '',
         type = j['tipo']?.toString() ?? '',
