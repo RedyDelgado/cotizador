@@ -31,4 +31,9 @@ class AppDownloadTest extends TestCase
     {
         $this->get('/privacidad')->assertOk()->assertSee('Política de privacidad de NEOESTADO')->assertSee('29733');
     }
+
+    public function test_terms_of_service_are_public(): void
+    {
+        $this->get('/terminos')->assertOk()->assertSee('Términos del servicio de NEOESTADO')->assertSee('29571');
+    }
 }

@@ -11,6 +11,7 @@ use Illuminate\Support\Facades\Route;
 // Descarga de la app de Android (pública: el enlace va en cada informe por correo)
 Route::get('/app', [AppDownloadController::class, 'show'])->name('app.download');
 Route::view('/privacidad', 'app.privacy')->name('privacy');
+Route::view('/terminos', 'app.terms')->name('terms');
 Route::get('/app/NEOESTADO.apk', [AppDownloadController::class, 'apk'])->middleware('throttle:20,1')->name('app.apk');
 
 Route::middleware('guest')->group(function () {
