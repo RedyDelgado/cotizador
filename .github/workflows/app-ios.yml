@@ -1,0 +1,39 @@
+# Compila la app para iPhone en una Mac de GitHub (sin firmar): avisa si algo se rompe en iOS sin tener una Mac.
+# Se puede lanzar a mano desde la pestaña Actions y corre solo cuando cambia la carpeta app/.
+name: App iOS (compilación)
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths: ['app/**', '.github/workflows/app-ios.yml']
+
+jobs:
+  ios:
+    runs-on: macos-latest
+    timeout-minutes: 45
+    defaults:
+      run:
+        working-directory: app
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          cache: true
+
+      - run: flutter pub get
+
+      - name: Compilar para iPhone (sin firma)
+        run: >
+          flutter build ios --release --no-codesign
+          --dart-define=API_URL=https://neoestado.com
+          --dart-define=GOOGLE_SERVER_CLIENT_ID=647097534817-n32ge4gqbouqg12mctb37mbtvhr0inoc.apps.googleusercontent.com
+
+      - name: Guardar Runner.app
+        uses: actions/upload-artifact@v4
+        with:
+          name: neoestado-ios-sin-firma
+          path: app/build/ios/iphoneos/Runner.app
+          retention-days: 7

@@ -3,8 +3,8 @@
 @props(['label' => 'Más'])
 
 <details {{ $attributes->class(['relative']) }} data-dropdown>
-    <summary class="flex cursor-pointer list-none items-center rounded-lg px-2 py-1 text-sm text-slate-600 marker:hidden hover:bg-marca-50 [&::-webkit-details-marker]:hidden">{{ $label }} ▾</summary>
-    <div data-dropdown-menu class="fixed z-50 w-48 rounded-xl border border-slate-200 bg-white p-1 shadow-lg">
+    <summary class="btn btn-ghost btn-sm w-8 cursor-pointer list-none px-0 marker:hidden [&::-webkit-details-marker]:hidden" title="{{ $label }}"><x-icon name="more" /><span class="sr-only">{{ $label }}</span></summary>
+    <div data-dropdown-menu class="fixed z-50 w-52 rounded-xl border border-slate-200 bg-white p-1 shadow-lg ring-1 ring-black/5">
         {{ $slot }}
     </div>
 </details>

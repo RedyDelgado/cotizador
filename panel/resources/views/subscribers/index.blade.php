@@ -1,105 +1,118 @@
 @extends('layouts.app')
 @section('wide', '1')
+@section('header', 'Suscriptores')
+@section('subheader', 'Quién recibe qué, hasta cuándo pagó y qué sigue cada uno.')
 
 @php
     $k = $stats['kpis'];
     $money = config('panel.currency');
     $filters = ['' => 'Todos', 'vigentes' => 'Vigentes', 'por-vencer' => 'Por vencer', 'vencidos' => 'Vencidos', 'sin-pago' => 'Sin pago', 'pausados' => 'En pausa'];
+    $avatarColors = ['bg-marca-100 text-marca-800', 'bg-sky-100 text-sky-800', 'bg-emerald-100 text-emerald-800', 'bg-amber-100 text-amber-800', 'bg-rose-100 text-rose-800', 'bg-indigo-100 text-indigo-800'];
 @endphp
 
+@section('actions')
+    <a href="{{ route('subscribers.create') }}" class="btn btn-primary"><x-icon name="plus" /> Nuevo suscriptor</a>
+@endsection
+
 @section('content')
-    <div class="grid gap-5 xl:grid-cols-[240px_minmax(0,1fr)_320px]">
+    {{-- Indicadores --}}
+    <section class="mb-6 grid grid-cols-2 gap-3 sm:grid-cols-3 2xl:grid-cols-6" aria-label="Indicadores">
+        <x-kpi label="Suscriptores" icon="users" :value="$k['total']" :hint="$k['paused'].' en pausa'" />
+        <x-kpi label="Con servicio vigente" icon="check" tone="good" :value="$k['paying']" :hint="$k['total'] ? round($k['paying'] / $k['total'] * 100).'% del total' : null" :href="route('subscribers.index', ['estado' => 'vigentes'])" />
+        <x-kpi label="Por vencer" icon="clock" tone="warn" :value="$k['expiring']" :hint="'en '.config('panel.expiring_days').' días o menos'" :href="route('subscribers.index', ['estado' => 'por-vencer'])" />
+        <x-kpi label="Vencidos o sin pago" icon="x-circle" tone="bad" :value="$k['overdue']" hint="no reciben informes" :href="route('subscribers.index', ['estado' => 'vencidos'])" />
+        <x-kpi label="Cobrado este mes" icon="coins" :value="$money.' '.number_format($k['income'], 2)" :trend="$k['income_trend']" hint="frente al mes anterior" />
+        <x-kpi label="Con Telegram" icon="message" tone="muted" :value="$k['telegram']" :hint="$k['telegram_pct'].'% vinculado'" />
+    </section>
 
-        {{-- Izquierda: indicadores --}}
-        <aside class="grid grid-cols-2 content-start gap-3 md:grid-cols-3 xl:grid-cols-1" aria-label="Indicadores">
-            <x-kpi label="Suscriptores" :value="$k['total']" :hint="$k['paused'].' en pausa'" />
-            <x-kpi label="Con servicio vigente" :value="$k['paying']" tone="good" :hint="$k['total'] ? round($k['paying'] / $k['total'] * 100).'% del total' : null" :href="route('subscribers.index', ['estado' => 'vigentes'])" />
-            <x-kpi label="Por vencer" :value="$k['expiring']" tone="warn" :hint="'en '.config('panel.expiring_days').' días o menos'" :href="route('subscribers.index', ['estado' => 'por-vencer'])" />
-            <x-kpi label="Vencidos o sin pago" :value="$k['overdue']" tone="bad" hint="no reciben informes" :href="route('subscribers.index', ['estado' => 'vencidos'])" />
-            <x-kpi label="Cobrado este mes" :value="$money.' '.number_format($k['income'], 2)" :trend="$k['income_trend']" hint="frente al mes anterior" />
-            <x-kpi label="Con Telegram" :value="$k['telegram']" tone="muted" :hint="$k['telegram_pct'].'% vinculado'" />
-        </aside>
-
-        {{-- Centro: registros --}}
-        <x-card class="min-w-0 !p-0">
-            <div class="flex flex-col gap-3 border-b border-slate-100 p-4 lg:flex-row lg:items-center">
-                <form method="GET" class="flex flex-1 flex-wrap gap-2" role="search">
-                    <input type="search" name="q" value="{{ $q }}" placeholder="Buscar nombre, correo, región, palabra o entidad"
-                           class="min-w-[200px] flex-1 rounded-xl border border-slate-300 bg-white px-4 py-2 text-sm focus:border-marca-600 focus:outline-none focus:ring-4 focus:ring-marca-100">
-                    <select name="estado" onchange="this.form.submit()" aria-label="Estado"
-                            class="rounded-xl border border-slate-300 bg-white px-3 py-2 text-sm focus:border-marca-600 focus:outline-none focus:ring-4 focus:ring-marca-100">
-                        @foreach ($filters as $value => $label)
-                            <option value="{{ $value }}" @selected($status === (string) $value)>{{ $label }}</option>
-                        @endforeach
-                    </select>
-                    <button class="rounded-xl border border-slate-300 px-3 py-2 text-sm font-medium hover:bg-marca-50">Buscar</button>
+    <div class="grid gap-6 xl:grid-cols-[minmax(0,1fr)_340px]">
+        {{-- Registros --}}
+        <section class="min-w-0 self-start overflow-hidden rounded-xl border border-slate-200 bg-white shadow-xs" aria-label="Lista de suscriptores">
+            <div class="flex flex-col gap-3 border-b border-slate-200 px-5 py-4 lg:flex-row lg:items-center lg:justify-between">
+                <nav class="-mx-1 flex gap-1 overflow-x-auto px-1 [scrollbar-width:none]" aria-label="Filtrar por estado">
+                    @foreach ($filters as $value => $label)
+                        @php $activo = $status === (string) $value; @endphp
+                        <a href="{{ route('subscribers.index', array_filter(['estado' => $value, 'q' => $q])) }}" @if ($activo) aria-current="true" @endif
+                           @class(['flex h-8 flex-none items-center rounded-lg px-3 text-[13px] font-medium transition',
+                                   'bg-slate-900 text-white' => $activo,
+                                   'text-slate-600 hover:bg-slate-100' => ! $activo])>{{ $label }}</a>
+                    @endforeach
+                </nav>
+                <form method="GET" class="relative w-full lg:max-w-xs" role="search">
+                    @if ($status !== '') <input type="hidden" name="estado" value="{{ $status }}"> @endif
+                    <x-icon name="search" class="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" />
+                    <input type="search" name="q" value="{{ $q }}" placeholder="Buscar nombre, correo, región, palabra o entidad" aria-label="Buscar"
+                           class="field h-9 pl-9">
                 </form>
-                <a href="{{ route('subscribers.create') }}" class="rounded-xl bg-marca-700 px-4 py-2 text-center text-sm font-semibold text-white hover:bg-marca-800">+ Nuevo suscriptor</a>
             </div>
 
             <div class="overflow-x-auto">
-                <table class="w-full min-w-[760px] text-left text-sm">
-                    <thead class="bg-slate-50 text-xs uppercase tracking-wide text-slate-500">
+                <table class="panel-table w-full min-w-[820px] text-left text-sm">
+                    <thead>
                         <tr>
-                            <th class="px-4 py-2.5 font-medium">Suscriptor</th>
-                            <th class="px-3 py-2.5 font-medium">Servicio</th>
-                            <th class="px-3 py-2.5 font-medium">Sigue</th>
-                            <th class="px-3 py-2.5 font-medium">Último envío</th>
-                            <th class="px-4 py-2.5 text-right font-medium">Acciones</th>
+                            <th>Suscriptor</th>
+                            <th>Servicio</th>
+                            <th>Sigue</th>
+                            <th>Último envío</th>
+                            <th class="text-right"><span class="sr-only">Acciones</span></th>
                         </tr>
                     </thead>
-                    <tbody class="divide-y divide-slate-100">
+                    <tbody>
                         @forelse ($subscribers as $s)
                             @php
                                 $billing = $s->billingStatus();
                                 $left = $s->daysLeft();
                             @endphp
-                            <tr class="{{ $s->paused ? 'opacity-60' : '' }} hover:bg-marca-50/40">
-                                <td class="px-4 py-3">
+                            <tr @class(['transition hover:bg-slate-50/70', 'opacity-60' => $s->paused])>
+                                <td>
                                     <div class="flex items-center gap-3">
-                                        <div class="flex h-9 w-9 flex-none items-center justify-center rounded-lg bg-marca-700 text-xs font-semibold text-white">{{ mb_strtoupper(mb_substr($s->name, 0, 2)) }}</div>
+                                        <div class="flex h-9 w-9 flex-none items-center justify-center rounded-full text-xs font-semibold {{ $avatarColors[crc32($s->name) % count($avatarColors)] }}">{{ mb_strtoupper(mb_substr($s->name, 0, 2)) }}</div>
                                         <div class="min-w-0">
                                             <a href="{{ route('subscribers.edit', $s) }}" class="block truncate font-medium text-slate-900 hover:text-marca-700">{{ $s->name }}</a>
-                                            <div class="truncate text-xs text-slate-500">{{ count($s->emails) === 1 ? $s->emails[0] : count($s->emails).' correos' }}{{ $s->telegram_chat_id ? ' · Telegram' : '' }}</div>
+                                            <div class="flex items-center gap-1.5 truncate text-xs text-slate-500">
+                                                {{ count($s->emails) === 1 ? $s->emails[0] : count($s->emails).' correos' }}
+                                                @if ($s->telegram_chat_id) <span class="inline-flex items-center gap-0.5 text-sky-700"><x-icon name="message" class="h-3 w-3" /> Telegram</span> @endif
+                                            </div>
                                         </div>
                                     </div>
                                 </td>
-                                <td class="px-3 py-3">
-                                    @if ($s->paused) <x-badge tone="amber">En pausa</x-badge>
+                                <td>
+                                    @if ($s->paused) <x-badge tone="amber" :dot="false"><x-icon name="pause" class="h-3 w-3" /> En pausa</x-badge>
                                     @elseif ($billing === 'none') <x-badge>Sin pagos</x-badge>
                                     @elseif ($billing === 'expired') <x-badge tone="red">Venció {{ $s->paid_until->format('d/m') }}</x-badge>
                                     @else <x-badge :tone="$billing === 'ok' ? 'green' : 'amber'">{{ $left === 0 ? 'Último día' : "Quedan $left d" }}</x-badge>
                                     @endif
-                                    @if ($s->paid_until)<div class="mt-0.5 text-xs text-slate-500">hasta {{ $s->paid_until->format('d/m/Y') }}</div>@endif
+                                    @if ($s->paid_until)<div class="tabular mt-1 text-xs text-slate-500">hasta {{ $s->paid_until->format('d/m/Y') }}</div>@endif
                                 </td>
-                                <td class="px-3 py-3">
-                                    <div class="flex flex-wrap gap-1">
+                                <td>
+                                    <div class="flex max-w-[320px] flex-wrap gap-1">
                                         @foreach (array_filter([
                                             count($s->regions ?? []) ? count($s->regions).' reg.' : null,
                                             count($s->keywords ?? []) ? count($s->keywords).' palabras' : null,
                                             count($s->entities ?? []) ? count($s->entities).' entid.' : null,
-                                            $s->include_uniq ? 'UNIQ' : null,
-                                            $s->hasJobs() ? 'Empleos'.($s->job_min_salary ? ' ≥ '.number_format($s->job_min_salary) : '') : null,
                                         ]) as $chip)
-                                            <x-badge tone="violet">{{ $chip }}</x-badge>
+                                            <x-badge>{{ $chip }}</x-badge>
                                         @endforeach
+                                        @if ($s->include_uniq) <x-badge tone="violet">UNIQ</x-badge> @endif
+                                        @if ($s->hasJobs()) <x-badge tone="violet">{{ 'Empleos'.($s->job_min_salary ? ' ≥ '.number_format($s->job_min_salary) : '') }}</x-badge> @endif
                                     </div>
                                 </td>
-                                <td class="whitespace-nowrap px-3 py-3 text-xs text-slate-500">{{ $s->last_sent_at ? $s->last_sent_at->translatedFormat('j M, H:i') : 'Aún sin envíos' }}</td>
-                                <td class="px-4 py-3">
+                                <td class="tabular whitespace-nowrap text-[13px] text-slate-600">{{ $s->last_sent_at ? $s->last_sent_at->translatedFormat('j M, H:i') : 'Aún sin envíos' }}</td>
+                                <td>
                                     <div class="flex items-center justify-end gap-1">
-                                        <a href="{{ route('subscribers.payments.index', $s) }}" class="rounded-lg px-2 py-1 text-sm font-medium text-marca-700 hover:bg-marca-50">Cobros</a>
-                                        <a href="{{ route('subscribers.edit', $s) }}" class="rounded-lg px-2 py-1 text-sm text-slate-600 hover:bg-marca-50">Editar</a>
+                                        <a href="{{ route('subscribers.payments.index', $s) }}" class="btn btn-secondary btn-sm"><x-icon name="wallet" class="h-3.5 w-3.5" /> Cobros</a>
+                                        <a href="{{ route('subscribers.edit', $s) }}" class="btn btn-ghost btn-sm">Editar</a>
                                         <x-dropdown>
-                                            <a href="{{ route('subscribers.create', ['from' => $s->id]) }}" class="block rounded-lg px-3 py-1.5 text-sm hover:bg-marca-50">Duplicar</a>
+                                            <a href="{{ route('subscribers.create', ['from' => $s->id]) }}" class="block rounded-lg px-3 py-2 text-sm hover:bg-slate-100">Duplicar</a>
                                             <form method="POST" action="{{ route('subscribers.send-now', $s) }}">@csrf
-                                                <button class="block w-full rounded-lg px-3 py-1.5 text-left text-sm hover:bg-marca-50">Enviar informe ahora</button>
+                                                <button class="block w-full rounded-lg px-3 py-2 text-left text-sm hover:bg-slate-100">Enviar informe ahora</button>
                                             </form>
                                             <form method="POST" action="{{ route('subscribers.toggle', $s) }}">@csrf @method('PATCH')
-                                                <button class="block w-full rounded-lg px-3 py-1.5 text-left text-sm hover:bg-marca-50">{{ $s->paused ? 'Reanudar' : 'Pausar' }}</button>
+                                                <button class="block w-full rounded-lg px-3 py-2 text-left text-sm hover:bg-slate-100">{{ $s->paused ? 'Reanudar' : 'Pausar' }}</button>
                                             </form>
+                                            <div class="my-1 border-t border-slate-100"></div>
                                             <form method="POST" action="{{ route('subscribers.destroy', $s) }}" onsubmit="return confirm('¿Eliminar a {{ addslashes($s->name) }}? Dejará de recibir informes.')">@csrf @method('DELETE')
-                                                <button class="block w-full rounded-lg px-3 py-1.5 text-left text-sm text-red-700 hover:bg-red-50">Eliminar</button>
+                                                <button class="block w-full rounded-lg px-3 py-2 text-left text-sm text-red-700 hover:bg-red-50">Eliminar</button>
                                             </form>
                                         </x-dropdown>
                                     </div>
@@ -107,9 +120,10 @@
                             </tr>
                         @empty
                             <tr>
-                                <td colspan="5" class="px-4 py-14 text-center text-slate-500">
+                                <td colspan="5" class="!py-16 text-center text-slate-500">
+                                    <x-icon name="users" class="mx-auto mb-3 h-8 w-8 text-slate-300" />
                                     @if ($q !== '' || $status !== '') Nada coincide con el filtro.
-                                    @else <b class="block text-slate-700">Aún no hay suscriptores</b> Crea el primero: sus correos, regiones y palabras clave.
+                                    @else <b class="block font-semibold text-slate-800">Aún no hay suscriptores</b> Crea el primero: sus correos, regiones y palabras clave.
                                     @endif
                                 </td>
                             </tr>
@@ -118,10 +132,10 @@
                 </table>
             </div>
 
-            <x-pagination :paginator="$subscribers" class="border-t border-slate-100 p-4" />
-        </x-card>
+            <x-pagination :paginator="$subscribers" class="border-t border-slate-200 px-5 py-3" />
+        </section>
 
-        {{-- Derecha: gráficos --}}
+        {{-- Gráficos --}}
         <aside class="grid content-start gap-4 md:grid-cols-2 xl:grid-cols-1" aria-label="Gráficos">
             <x-card title="Estado de las suscripciones" subtitle="Cuántos reciben informes hoy">
                 <x-donut-chart :segments="$stats['status']" :center="$k['total']" caption="Suscriptores por estado" />
@@ -133,12 +147,12 @@
 
             <x-card title="Próximos vencimientos" subtitle="A quién cobrar primero">
                 @forelse ($stats['expiring'] as $s)
-                    <a href="{{ route('subscribers.payments.index', $s) }}" class="flex items-center justify-between gap-2 border-t border-slate-100 py-2 text-sm first:border-t-0 hover:text-marca-700">
-                        <span class="truncate">{{ $s->name }}</span>
+                    <a href="{{ route('subscribers.payments.index', $s) }}" class="-mx-2 flex items-center justify-between gap-2 rounded-lg px-2 py-2 text-sm hover:bg-slate-50">
+                        <span class="truncate font-medium text-slate-800">{{ $s->name }}</span>
                         <x-badge tone="amber">{{ $s->daysLeft() === 0 ? 'hoy' : $s->daysLeft().' d' }}</x-badge>
                     </a>
                 @empty
-                    <p class="text-xs text-slate-500">Nadie vence en los próximos {{ config('panel.expiring_days') }} días.</p>
+                    <p class="flex items-center gap-2 text-sm text-slate-500"><x-icon name="check" class="text-emerald-600" /> Nadie vence en los próximos {{ config('panel.expiring_days') }} días.</p>
                 @endforelse
             </x-card>
 
@@ -147,7 +161,7 @@
             </x-card>
 
             <x-card title="Palabras clave más usadas">
-                <x-bar-list :items="$stats['keywords']" color="#8B5CF6" empty="Aún no hay palabras clave." />
+                <x-bar-list :items="$stats['keywords']" color="#0EA5E9" empty="Aún no hay palabras clave." />
             </x-card>
         </aside>
     </div>

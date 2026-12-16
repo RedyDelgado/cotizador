@@ -11,9 +11,9 @@
             <li>
                 <div class="mb-1 flex justify-between gap-2 text-xs">
                     <span class="truncate text-slate-700">{{ $item['label'] }}</span>
-                    <b class="text-slate-900">{{ $item['value'] }}</b>
+                    <b class="tabular font-semibold text-slate-900">{{ $item['value'] }}</b>
                 </div>
-                <div class="h-1.5 overflow-hidden rounded-full bg-slate-100">
+                <div class="h-2 overflow-hidden rounded-full bg-slate-100">
                     <div class="h-full rounded-full" style="width: {{ round($item['value'] / $max * 100) }}%; background: {{ $color }}"></div>
                 </div>
             </li>

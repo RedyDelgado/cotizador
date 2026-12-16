@@ -60,9 +60,22 @@ storeFile=D:/dev/neoestado-release.jks
 
 Sin ese archivo el APK se firma con la clave de depuración (sirve para instalar y probar, no para Play Store).
 
-## iOS
+## iOS (iPhone)
 
-Se compila solo en una Mac con Xcode: `flutter build ipa --dart-define=API_URL=...`.
+El proyecto ya está preparado: identificador `pe.neoestado.app` (el mismo de Android), avisos push
+(`Runner.entitlements` y `UIBackgroundModes`), esquema de URL para «Continuar con Google» y `Podfile` con iOS 15.
+
+**Sin Mac:** cada cambio en `app/` se compila en una Mac de GitHub (`.github/workflows/app-ios.yml`, pestaña
+*Actions*). Así se sabe si algo se rompe en iPhone.
+
+**Para publicarla falta (una sola vez):**
+1. Cuenta de Apple Developer (USD 99 al año) y registrar el identificador `pe.neoestado.app` con *Push Notifications*.
+2. Firebase → agregar app iOS `pe.neoestado.app` → descargar `GoogleService-Info.plist` a `ios/Runner/`.
+3. Apple Developer → *Keys* → crear una clave APNs (.p8) y subirla en Firebase → *Cloud Messaging* → app iOS.
+4. Google Cloud → crear el cliente OAuth tipo **iOS** (`pe.neoestado.app`); poner su ID invertido en
+   `GOOGLE_REVERSED_CLIENT_ID` (`ios/Flutter/Debug.xcconfig` y `Release.xcconfig`), agregar su ID a `GOOGLE_CLIENT_IDS`
+   del panel y compilar con `--dart-define=GOOGLE_IOS_CLIENT_ID=<id ios>`.
+5. Compilar y subir a TestFlight: en una Mac (`flutter build ipa ...`) o con un servicio en la nube (Codemagic).
 
 ## Panel (backend)
 
@@ -72,7 +85,7 @@ El panel necesita correo SMTP (`MAIL_*`, lo pide `deploy/vps/preparar.sh`) para 
 
 ## Publicar el APK para los suscriptores
 
-El panel sirve la app en `https://IP:8443/app` y, en cuanto el APK está subido, cada informe por correo
+El panel sirve la app en `https://neoestado.com/app` y, en cuanto el APK está subido, cada informe por correo
 trae el botón «Descargar la app NEOESTADO (Android)».
 
 ```bash

@@ -1,1 +1,5 @@
+#include? "Pods/Target Support Files/Pods-Runner/Pods-Runner.release.xcconfig"
 #include "Generated.xcconfig"
+// Esquema de URL del cliente OAuth tipo iOS de Google, al revés (com.googleusercontent.apps.XXXX).
+// Lo usa «Continuar con Google» para volver a la app. Cámbialo cuando exista ese cliente en Google Cloud.
+GOOGLE_REVERSED_CLIENT_ID = com.googleusercontent.apps.pendiente

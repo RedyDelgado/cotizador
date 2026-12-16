@@ -8,9 +8,54 @@
     --color-marca-50: #F5F3FF;
     --color-marca-100: #EDE9FE;
     --color-marca-200: #DDD6FE;
+    --color-marca-300: #C4B5FD;
     --color-marca-500: #8B5CF6;
     --color-marca-600: #7C3AED;
     --color-marca-700: #6D28D9;
     --color-marca-800: #5B21B6;
     --color-marca-950: #2E1065;
+}
+
+/* Piezas comunes del panel: botones, campos y tablas con el mismo tamaño y foco en todas las pantallas */
+@layer components {
+    .btn {
+        @apply inline-flex h-9 items-center justify-center gap-1.5 whitespace-nowrap rounded-lg px-3.5 text-sm font-medium transition focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-marca-100 disabled:opacity-50;
+    }
+    .btn-primary {
+        @apply bg-marca-700 text-white shadow-sm hover:bg-marca-800;
+    }
+    .btn-secondary {
+        @apply border border-slate-300 bg-white text-slate-700 shadow-xs hover:bg-slate-50;
+    }
+    .btn-ghost {
+        @apply text-slate-600 hover:bg-slate-100 hover:text-slate-900;
+    }
+    .btn-sm {
+        @apply h-8 px-2.5 text-[13px];
+    }
+    .field {
+        @apply w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900 shadow-xs placeholder:text-slate-400 focus:border-marca-600 focus:outline-none focus:ring-4 focus:ring-marca-100;
+    }
+    .field-label {
+        @apply mb-1.5 block text-sm font-medium text-slate-800;
+    }
+    .field-hint {
+        @apply mt-1.5 text-xs text-slate-500;
+    }
+    .panel-table thead th {
+        @apply border-b border-slate-200 bg-slate-50/80 px-3 py-2.5 text-xs font-medium text-slate-500 first:pl-5 last:pr-5;
+    }
+    .panel-table tbody td {
+        @apply px-3 py-3 align-middle first:pl-5 last:pr-5;
+    }
+    .panel-table tbody tr {
+        @apply border-b border-slate-100 last:border-0;
+    }
+}
+
+:root {
+    font-feature-settings: 'cv11', 'ss01';
+}
+.tabular {
+    font-variant-numeric: tabular-nums;
 }
