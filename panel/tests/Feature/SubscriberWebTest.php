@@ -66,12 +66,15 @@ class SubscriberWebTest extends TestCase
 
         // el formulario manda listas como campos repetidos (name[]) y casillas
         $this->post('/subscribers', [
-            'name' => 'Grupo Indescar', 'emails' => ['g@example.com'], 'keywords' => ['cemento', 'fierro'],
+            'name' => 'Grupo Indescar', 'emails' => ['g@example.com'], 'keywords' => ['cemento', 'fierro', 'Cemento', '""', '“sistema académico”', 'sistema academico'],
+            'job_keywords' => ['ingeniero de sistemas ""'],
             'regions' => ['CUSCO', 'APURIMAC/ABANCAY'], 'full_report' => '1', 'job_min_salary' => '',
         ])->assertRedirectContains('/payments')->assertSessionHas('status');
 
         $s = Subscriber::firstOrFail();
-        $this->assertSame(['cemento', 'fierro'], $s->keywords);
+        // comillas vacías o tipográficas fuera, y sin repetidas por tildes o mayúsculas
+        $this->assertSame(['cemento', 'fierro', '"sistema académico"'], $s->keywords);
+        $this->assertSame(['ingeniero de sistemas'], $s->job_keywords);
         $this->assertTrue($s->full_report);
         $this->assertFalse($s->include_uniq);
         $this->assertNull($s->job_min_salary);

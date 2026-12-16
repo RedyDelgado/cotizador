@@ -60,6 +60,10 @@ assert seace.coincide("MATERIALES PARA EL SISTEMA DE CAMARAS DE VIDEOVIGILANCIA 
                       "DE SEGURIDAD CIUDADANA", "sistema de seguridad ciudadana")
 assert seace.consulta('"sistema académico"') == ["académic", "academic"]
 assert seace.consulta("sistema de seguridad ciudadana") == ["seguridad"]
+assert seace.limpiar_frase('ingeniero de sistemas ""') == "ingeniero de sistemas" and seace.limpiar_frase('""') == ""
+assert seace.limpiar_frase("“sistema  académico”") == '"sistema académico"' and seace.limpiar_frase('"cemento"') == "cemento"
+assert seace.limpiar_frase('"ingeniero civil') == "ingeniero civil" and seace.limpiar_frase(" ' ") == ""
+assert seace.frases(["académico", "ACADEMICO", '""', "Academico", '"sistema académico"', "sistema academico"]) == ["académico", '"sistema académico"']
 assert seace.consulta("maíz") == ["maíz", "maiz"] and seace.consulta("sistema académico") == ["académic", "academic"]
 assert seace.limpio("PROYECTO  ¿ESTADIO¿ DV CAJABAMBA ¿ HUAMACHUCO") == 'PROYECTO "ESTADIO" DV CAJABAMBA – HUAMACHUCO'
 # Oportunidades de Negocio: una fila por ítem -> un proceso; los de registro cerrado no salen.
@@ -447,7 +451,7 @@ frenadas = [{"id": f"m-{n}", "fuente": "SEACE"} for n in range(1, 6)]
 faltan = seace.completar_lugares(Sesion403(), frenadas, {}, ahora)
 assert Sesion403.llamadas <= 4 and faltan >= 5 and all(x["lugar"] == "" and "bases" not in x for x in frenadas), (Sesion403.llamadas, faltan)
 
-# Suscriptores desde el panel Laravel: mismas claves de perfiles.ini; si el panel no responde, se usa perfiles.ini.
+# Suscriptores desde el panel Laravel: mismas claves de perfiles.ini; si el panel no responde, no se envía nada.
 class RespuestaPanel:
     def raise_for_status(self):
         pass
@@ -473,9 +477,13 @@ try:
     def panel_caido(url, headers=None, timeout=0, params=None, **_):
         raise bot.requests.ConnectionError("sin conexión")
     bot.requests.get = panel_caido
-    assert bot.cargar_perfiles(pendientes=True) == []      # sin panel no hay pendientes, y jamás se cae a perfiles.ini
-    con_ini("[a]\ncorreos = a@x.com\npalabras_clave = cemento\n")  # el respaldo: perfiles.ini
-    assert [p["nombre"] for p in bot.cargar_perfiles()] == ["a"]
+    con_ini("[a]\ncorreos = a@x.com\npalabras_clave = cemento\n")  # una copia vieja que NO se debe usar
+    for pend in (True, False):  # con el panel configurado y caído no sale nada: jamás se cae a perfiles.ini
+        try:
+            bot.cargar_perfiles(pendientes=pend)
+            raise AssertionError("debió fallar")
+        except bot.PanelCaido:
+            pass
 finally:
     bot.requests.get = requests_get
     del os.environ["PANEL_URL"], os.environ["PANEL_TOKEN"]

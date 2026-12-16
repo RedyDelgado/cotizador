@@ -46,6 +46,33 @@ def sin_tildes(texto):
     return "".join(ch for ch in unicodedata.normalize("NFD", texto) if unicodedata.category(ch) != "Mn")
 
 
+COMILLAS = str.maketrans({c: '"' for c in "“”„‟«»″"})
+
+
+def limpiar_frase(texto):
+    """Una palabra clave tal como la escribió el usuario -> forma limpia ("" si no queda nada que buscar).
+    Comillas tipográficas o sueltas, comillas vacías y espacios de más fuera; si toda la frase va entre
+    comillas (y tiene más de una palabra) queda como frase exacta: 'ingeniero de sistemas ""' -> 'ingeniero de
+    sistemas', '“sistema académico”' -> '"sistema académico"', '""' -> ''."""
+    t = " ".join((texto or "").translate(COMILLAS).replace("''", '"').split())
+    exacta = len(t) > 1 and t[0] == t[-1] == '"'
+    t = " ".join(t.replace('"', " ").split())
+    if not re.search(r"\w", t):
+        return ""
+    return f'"{t}"' if exacta and " " in t else t
+
+
+def frases(lista):
+    """Palabras clave limpias y sin repetidas: «académico» y «academico» (o en mayúsculas) son la misma."""
+    vistas, salida = set(), []
+    for f in map(limpiar_frase, lista):
+        clave = sin_tildes(f.strip('"')).lower()
+        if f and clave not in vistas:
+            vistas.add(clave)
+            salida.append(f)
+    return salida
+
+
 def limpio(texto):
     """Espacios dobles fuera y "¿" de vuelta a lo que era: SEACE guarda así las comillas y rayas
     tipográficas ("¿mejoramiento del estadio¿", "Cajabamba ¿ Huamachuco").

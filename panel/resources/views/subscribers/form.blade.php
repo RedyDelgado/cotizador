@@ -151,11 +151,20 @@
                     box.insertBefore(chip, field);
                 });
             };
+            // misma limpieza que el servidor (App\Support\Keywords): comillas tipográficas, sueltas o vacías fuera
+            const cleanPhrase = raw => {
+                let t = raw.replace(/[“”„‟«»″]|''/g, '"').replace(/,/g, ' ').replace(/\s+/g, ' ').trim();
+                const exact = t.length > 1 && t.startsWith('"') && t.endsWith('"');
+                t = t.replace(/"/g, ' ').replace(/\s+/g, ' ').trim();
+                if (!/[\p{L}\p{N}]/u.test(t)) return '';
+                return exact && t.includes(' ') ? `"${t}"` : t;
+            };
+            const key = t => t.replace(/"/g, '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
             const add = raw => {
-                const v = raw.replace(/,/g, ' ').replace(/\s+/g, ' ').trim();
+                const v = quote ? cleanPhrase(raw) : raw.replace(/,/g, ' ').replace(/\s+/g, ' ').trim();
                 if (!v) return false;
                 if ('email' in box.dataset && !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(v)) { field.setCustomValidity('Ese correo no parece válido'); field.reportValidity(); field.setCustomValidity(''); return false; }
-                if (!values.some(x => x.toLowerCase() === v.toLowerCase())) values.push(v);
+                if (!values.some(x => key(x) === key(v))) values.push(v);
                 draw(); return true;
             };
             box.add = add;

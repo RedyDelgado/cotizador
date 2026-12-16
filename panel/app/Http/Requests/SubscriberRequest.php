@@ -3,6 +3,7 @@
 namespace App\Http\Requests;
 
 use App\Rules\ValidRegion;
+use App\Support\Keywords;
 use App\Support\Regions;
 use Illuminate\Contracts\Validation\Validator;
 use Illuminate\Foundation\Http\FormRequest;
@@ -34,6 +35,9 @@ abstract class SubscriberRequest extends FormRequest
             $items = array_values(array_unique(array_filter($items, fn ($i) => $i !== '' && $i !== null)));
             if (in_array($field, ['regions', 'job_regions'], true)) {
                 $items = array_map(fn ($r) => is_string($r) ? (Regions::canonical($r) ?? $r) : $r, $items);
+            }
+            if (in_array($field, ['keywords', 'job_keywords'], true)) {
+                $items = Keywords::cleanList($items);
             }
             $clean[$field] = $items;
         }

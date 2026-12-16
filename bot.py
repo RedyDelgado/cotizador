@@ -323,7 +323,8 @@ def buscar_empleos(s, perfil, estado, fuentes):
             if desconocidas:
                 log.warning("SERVIR no tiene la región %s", desconocidas)
         else:  # todo el país: 387 páginas serían demasiadas; se busca por cada palabra clave
-            pedidos = [("0", seace.consulta(p)[0]) for p in palabras if seace.consulta(p)]
+            # con y sin tildes: el buscador de SERVIR no las iguala y el usuario a veces las pone y a veces no
+            pedidos = list(dict.fromkeys(("0", t) for p in palabras for t in seace.consulta(p)))
         servir = {o["id"]: o for codigo, texto in pedidos for o in _servir(s, codigo, texto)}
         ofertas += servir.values()
         fuentes.append(("Talento Perú (SERVIR)", True, f"{len(servir)} ofertas leídas", cobertura_servir))
@@ -416,10 +417,14 @@ def _cabeceras_panel():
     return {"Authorization": f"Bearer {os.environ['PANEL_TOKEN']}", "Accept": "application/json"}
 
 
+class PanelCaido(ValueError):
+    """El panel está configurado (PANEL_URL) pero no respondió."""
+
+
 def perfiles_del_panel(pendientes=False):
     """Suscriptores con servicio vigente del panel de administración (Laravel), si PANEL_URL y PANEL_TOKEN están
     definidos; con pendientes=True, solo a quienes el panel pidió enviar ya (primer pago, reactivación, «Enviar
-    ahora»). None si no está configurado o no responde: entonces se usa perfiles.ini. Los pausados no vienen."""
+    ahora»). None si no está configurado (entonces se usa perfiles.ini); PanelCaido si no responde. Los pausados no vienen."""
     if not (os.environ.get("PANEL_URL") and os.environ.get("PANEL_TOKEN")):
         return None
     try:
@@ -428,8 +433,10 @@ def perfiles_del_panel(pendientes=False):
         r.raise_for_status()
         filas = r.json()["data"]
     except Exception as e:
-        log.warning("El panel de suscriptores no respondió (%s); se usa perfiles.ini", error_corto(e))
-        return None
+        # Nunca se cae a perfiles.ini: es una copia vieja (otras palabras, otras regiones) y mandaría informes
+        # equivocados a correos reales. Sin panel no sale nada; la próxima ejecución lo vuelve a intentar.
+        raise PanelCaido(f"El panel de suscriptores no respondió ({error_corto(e)}); no se envió nada para no usar "
+                         f"perfiles.ini (está desactualizado). Se reintenta en la próxima ejecución.")
     perfiles = []
     for fila in filas:
         nombre = fila.pop("nombre")
@@ -525,8 +532,6 @@ def cargar_perfiles(pendientes=False):
     del_panel = perfiles_del_panel(pendientes)
     if del_panel is not None:
         return del_panel
-    if pendientes:  # sin el panel no hay a quién «enviar ya»: nunca se cae a perfiles.ini (enviaría a todos)
-        return []
     ruta = ruta_perfiles()
     if not ruta.exists():
         return [{"nombre": "principal", "legacy": True, "correos": lista(os.environ.get("MAIL_TO")),
@@ -585,14 +590,14 @@ def perfil_de_seccion(nombre, sec):
         raise ValueError(f"perfiles.ini [{nombre}]: correo no válido: {malos[0]!r}")
     entidades, sigue_uniq = separar_uniq(lista(sec.get("entidades")))
     # La UNIQ se recibe solo si el perfil la pide: con "UNIQ" en entidades o con la clave antigua uniq = si.
-    perfil = {"nombre": nombre, "legacy": False, "correos": correos, "palabras": lista(sec.get("palabras_clave")),
+    perfil = {"nombre": nombre, "legacy": False, "correos": correos, "palabras": seace.frases(lista(sec.get("palabras_clave"))),
               "entidades": entidades, "regiones": lista(sec.get("regiones")), "nota": (sec.get("nota") or "").strip(),
               "uniq": sigue_uniq or es_si(sec.get("uniq"), por_defecto=False), "completo": es_si(sec.get("completo")),
               "pausado": es_si(sec.get("pausado"), por_defecto=False), "clave": (sec.get("clave") or "").strip(),
               "telegram": (sec.get("telegram") or "").strip(), "telegram_enlace": (sec.get("telegram_enlace") or "").strip(),
               "app_enlace": (sec.get("app_enlace") or "").strip(),
               "vence": fecha_vence(nombre, sec.get("vence")),
-              "empleo_palabras": lista(sec.get("empleo_palabras")),
+              "empleo_palabras": seace.frases(lista(sec.get("empleo_palabras"))),
               "empleo_regiones": lista(sec.get("empleo_regiones")), "empleo_sueldo": sueldo_minimo(nombre, sec.get("empleo_sueldo_min"))}
     # Las ofertas de empleo se reciben si el bloque pide algo de ellas (palabras, regiones o un sueldo mínimo).
     perfil["empleos"] = bool(perfil["empleo_palabras"] or perfil["empleo_regiones"] or perfil["empleo_sueldo"])
@@ -840,6 +845,13 @@ def main():
         return 1
     try:
         perfiles = cargar_perfiles(pendientes=args.pendientes)
+    except PanelCaido as e:
+        log.error("%s", e)
+        if args.pendientes or args.recolectar or args.solo_app:
+            return 0  # corren cada pocos minutos: la próxima vuelta lo reintenta, sin avisos repetidos
+        fallos.append(str(e))
+        avisar([])
+        return 1
     except ValueError as e:
         log.error("%s", e)
         print(e, file=sys.stderr)

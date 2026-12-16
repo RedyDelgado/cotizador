@@ -4,6 +4,7 @@ namespace App\Http\Requests;
 
 use App\Models\Subscriber;
 use App\Rules\ValidRegion;
+use App\Support\Keywords;
 use App\Support\Regions;
 use Illuminate\Contracts\Validation\Validator;
 use Illuminate\Foundation\Http\FormRequest;
@@ -35,6 +36,9 @@ class AppPreferencesRequest extends FormRequest
             $items = array_values(array_unique(array_filter($items, fn ($i) => $i !== '' && $i !== null)));
             if (str_ends_with($field, 'regions')) {
                 $items = array_map(fn ($r) => is_string($r) ? (Regions::canonical($r) ?? $r) : $r, $items);
+            }
+            if (str_ends_with($field, 'keywords')) {
+                $items = Keywords::cleanList($items);
             }
             data_set($data, $field, $items);
         }
