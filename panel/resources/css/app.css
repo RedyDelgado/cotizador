@@ -53,8 +53,36 @@
     }
 }
 
-:root {
+/* El espacio de la barra de desplazamiento queda reservado: las páginas cortas y largas tienen el mismo ancho */
+html {
+    scrollbar-gutter: stable;
     font-feature-settings: 'cv11', 'ss01';
+}
+
+/* Cambio de página suave: la barra lateral queda quieta y solo el contenido se funde (Chrome, Edge, Safari) */
+@view-transition {
+    navigation: auto;
+}
+::view-transition-old(contenido),
+::view-transition-new(contenido) {
+    animation-duration: 160ms;
+}
+::view-transition-old(contenido) {
+    animation-name: salir;
+}
+::view-transition-new(contenido) {
+    animation-name: entrar;
+}
+@keyframes salir {
+    to { opacity: 0; }
+}
+@keyframes entrar {
+    from { opacity: 0; transform: translateY(4px); }
+}
+@media (prefers-reduced-motion: reduce) {
+    @view-transition {
+        navigation: none;
+    }
 }
 .tabular {
     font-variant-numeric: tabular-nums;

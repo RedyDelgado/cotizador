@@ -7,6 +7,10 @@
     <title>@yield('title', 'Suscriptores') · NEOESTADO</title>
     <link rel="icon" href="{{ asset('logo.png') }}">
     @vite('resources/css/app.css')
+    @auth
+        {{-- Carga la página siguiente al pasar el mouse por un enlace: el cambio de sección es inmediato --}}
+        <script type="speculationrules">{"prerender": [{"where": {"and": [{"href_matches": "/*"}, {"not": {"selector_matches": "[target], [data-no-prefetch], form *"}}]}, "eagerness": "moderate"}]}</script>
+    @endauth
 </head>
 <body class="min-h-screen bg-slate-50 text-slate-900 antialiased">
 @php
@@ -16,13 +20,15 @@
         ['app-usage.index', 'app-usage.*', 'Uso de la app', 'phone'],
     ];
     $ancho = $__env->hasSection('wide') ? 'max-w-[1480px]' : 'max-w-4xl';
+    // con sesión, todas las secciones usan el mismo contenedor: el título no salta de lugar al cambiar de página
+    $contenido = $__env->hasSection('wide') ? '' : 'max-w-4xl';
 @endphp
 
 @auth
     {{-- Barra lateral (computadora) --}}
-    <aside class="fixed inset-y-0 left-0 z-30 hidden w-64 flex-col border-r border-slate-200 bg-white lg:flex" aria-label="Menú principal">
+    <aside style="view-transition-name: barra-lateral" class="fixed inset-y-0 left-0 z-30 hidden w-64 flex-col border-r border-slate-200 bg-white lg:flex" aria-label="Menú principal">
         <a href="{{ route('subscribers.index') }}" class="flex h-16 items-center gap-3 border-b border-slate-100 px-5">
-            <img src="{{ asset('logo.png') }}" alt="" class="h-9 w-9 rounded-lg" onerror="this.remove()">
+            <img src="{{ asset('logo.png') }}" alt="" width="36" height="36" class="h-9 w-9 rounded-lg" onerror="this.remove()">
             <span class="leading-tight">
                 <span class="block text-[15px] font-semibold tracking-tight text-slate-900">NEOESTADO</span>
                 <span class="block text-xs text-slate-500">Panel de administración</span>
@@ -79,9 +85,9 @@
     </aside>
 
     {{-- Barra superior (celular y tableta) --}}
-    <header class="sticky top-0 z-20 border-b border-slate-200 bg-white/90 backdrop-blur lg:hidden">
+    <header style="view-transition-name: barra-superior" class="sticky top-0 z-20 border-b border-slate-200 bg-white/90 backdrop-blur lg:hidden">
         <div class="flex h-14 items-center gap-3 px-4">
-            <img src="{{ asset('logo.png') }}" alt="" class="h-8 w-8 rounded-lg" onerror="this.remove()">
+            <img src="{{ asset('logo.png') }}" alt="" width="32" height="32" class="h-8 w-8 rounded-lg" onerror="this.remove()">
             <span class="font-semibold tracking-tight">NEOESTADO</span>
             <div class="flex-1"></div>
             <form method="POST" action="{{ route('logout') }}">@csrf
@@ -98,11 +104,11 @@
             @endforeach
         </nav>
     </header>
-@else
-    {{-- Páginas públicas: ingreso, descarga, privacidad --}}
+@elseif (! $__env->hasSection('bare'))
+    {{-- Páginas públicas: descarga y privacidad (el ingreso va sin barra) --}}
     <header class="border-b border-slate-200 bg-white">
         <div class="mx-auto flex h-16 {{ $ancho }} items-center gap-3 px-4">
-            <img src="{{ asset('logo.png') }}" alt="" class="h-9 w-9 rounded-lg" onerror="this.remove()">
+            <img src="{{ asset('logo.png') }}" alt="" width="36" height="36" class="h-9 w-9 rounded-lg" onerror="this.remove()">
             <div class="leading-tight">
                 <div class="font-semibold tracking-tight text-slate-900">@yield('marca', 'NEOESTADO')</div>
                 <div class="text-xs text-slate-500">@yield('lema', 'Panel de administración')</div>
@@ -112,7 +118,8 @@
 @endauth
 
 <div @auth class="lg:pl-64" @endauth>
-    <main class="mx-auto {{ $ancho }} px-4 pb-20 pt-6 sm:px-6 lg:px-8 lg:pt-8">
+    <main @auth style="view-transition-name: contenido" class="mx-auto max-w-[1480px] px-4 pb-20 pt-6 sm:px-6 lg:px-8 lg:pt-8" @else class="mx-auto {{ $ancho }} px-4 pb-20 pt-6" @endauth>
+    <div @auth class="{{ $contenido }}" @endauth>
         @hasSection('back')
             <a href="@yield('back')" class="mb-3 inline-flex items-center gap-1 text-sm font-medium text-slate-500 hover:text-marca-700">
                 <x-icon name="left" /> @yield('back_label', 'Volver a la lista')
@@ -136,6 +143,7 @@
         @endif
 
         @yield('content')
+    </div>
     </main>
 </div>
 </body>
