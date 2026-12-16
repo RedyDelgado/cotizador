@@ -27,6 +27,12 @@
         <h2 class="pt-2 font-semibold text-marca-950">Tus derechos</h2>
         <p>Puedes pedir en cualquier momento ver, corregir o borrar tus datos, o darte de baja, escribiendo al correo desde el que recibes los informes. Al borrar tu suscripción eliminamos tus datos y los celulares registrados. Protegemos tus datos conforme a la Ley N.° 29733, Ley de Protección de Datos Personales del Perú.</p>
 
+        <h2 id="eliminar-datos" class="pt-2 font-semibold text-marca-950">Cómo eliminar tu cuenta y tus datos</h2>
+        <p>Las cuentas de NEOESTADO las crea el administrador cuando te suscribes; la app no crea cuentas. Para eliminar la tuya,
+            escribe desde tu correo registrado al correo del que te llegan los informes con el asunto <b>«Eliminar mis datos»</b>.
+            En un plazo máximo de 7 días borramos tu suscripción, tus búsquedas, los celulares registrados para avisos y los accesos a la app.
+            Solo se conservan los pagos que la ley obliga a guardar. Cerrar sesión en la app deja de enviarte avisos a ese celular al instante.</p>
+
         <h2 class="pt-2 font-semibold text-marca-950">La información publicada</h2>
         <p>Las contrataciones y ofertas de empleo provienen de portales públicos del Estado. NEOESTADO no es una entidad del Estado: revisa siempre las bases y plazos en el portal oficial.</p>
 

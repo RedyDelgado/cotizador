@@ -21,6 +21,12 @@ return [
         // APK que se ofrece en /app (en el VPS va en el volumen de datos: docker cp NEOESTADO.apk neoestado-panel:/data/)
         'apk_path' => env('APP_APK_PATH', storage_path('app/NEOESTADO.apk')),
         'google_client_ids' => array_values(array_filter(array_map('trim', explode(',', (string) env('GOOGLE_CLIENT_IDS', ''))))),
+        // Cuenta para los revisores de Google Play: ese correo entra con un código fijo de 6 dígitos (sin correo).
+        // Vacío = apagado.
+        'review' => [
+            'email' => env('APP_REVIEW_EMAIL'),
+            'code' => env('APP_REVIEW_CODE'),
+        ],
     ],
 
     // Bot: la descarga compartida que sube el recolector (PC en el Perú) y lee el bot del VPS.

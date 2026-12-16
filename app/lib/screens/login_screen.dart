@@ -195,6 +195,18 @@ class _LoginScreenState extends State<LoginScreen> {
                         icon: const Icon(Icons.info_outline, size: 18),
                         label: const Text('¿Qué es NEOESTADO?'),
                       ),
+                      const SizedBox(height: 8),
+                      // Exigido por Google Play para apps con información pública: no somos el Estado y de dónde sale.
+                      Text(
+                        'NEOESTADO es un servicio independiente: no es una entidad del Estado ni está vinculado a ninguna. '
+                        'La información viene de los portales públicos SEACE, Empleos Perú (MTPE) y Talento Perú (SERVIR).',
+                        textAlign: TextAlign.center,
+                        style: Theme.of(context).textTheme.bodySmall?.copyWith(color: scheme.onSurfaceVariant),
+                      ),
+                      TextButton(
+                        onPressed: () => openUrl(context, '${Config.apiUrl}/privacidad'),
+                        child: const Text('Política de privacidad'),
+                      ),
                     ],
                   ),
                 ),

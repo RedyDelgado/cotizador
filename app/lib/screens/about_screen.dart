@@ -50,6 +50,17 @@ class AboutScreen extends StatelessWidget {
                 'revisa siempre las bases y los plazos en el portal oficial (el botón «Bases» o «Ver» de cada aviso '
                 'te lleva ahí).',
           ),
+          const _Bloque(
+            icono: Icons.public,
+            titulo: 'Fuentes',
+            texto: 'Contrataciones: SEACE (seace.gob.pe). Empleos: Empleos Perú del MTPE (empleosperu.gob.pe) y '
+                'Talento Perú de SERVIR (talentoperu.servir.gob.pe). La UNIQ: su portal de cotizaciones en línea.',
+          ),
+          OutlinedButton.icon(
+            onPressed: () => openUrl(context, '${Config.apiUrl}/privacidad'),
+            icon: const Icon(Icons.privacy_tip_outlined),
+            label: const Text('Política de privacidad'),
+          ),
           if (Config.whatsapp.isNotEmpty) ...[
             const SizedBox(height: 8),
             FilledButton.icon(

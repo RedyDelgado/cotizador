@@ -58,6 +58,22 @@ class AppApiTest extends TestCase
         Mail::assertNothingSent();
     }
 
+    public function test_review_account_uses_its_fixed_code_and_only_for_its_email(): void
+    {
+        Mail::fake();
+        config(['panel.app.review' => ['email' => 'Revision@neoestado.com', 'code' => '246810']]);
+        $this->subscriber(['emails' => ['revision@neoestado.com']]);
+        $this->subscriber(['name' => 'Beto', 'emails' => ['beto@gmail.com']]);
+
+        $this->postJson('/api/app/login/code', ['email' => 'revision@neoestado.com'])->assertOk();
+        $this->postJson('/api/app/login/verify', ['email' => 'revision@neoestado.com', 'code' => '246810'])
+            ->assertOk()->assertJsonPath('account.name', 'Ana');
+
+        $this->postJson('/api/app/login/code', ['email' => 'beto@gmail.com'])->assertOk();
+        $this->postJson('/api/app/login/verify', ['email' => 'beto@gmail.com', 'code' => '246810'])->assertStatus(422);
+        Mail::assertSent(AppLoginCodeMail::class, 1); // solo a Beto: la cuenta de revisión no recibe correo
+    }
+
     public function test_wrong_code_fails_and_too_many_attempts_expire_it(): void
     {
         Mail::fake();

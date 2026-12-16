@@ -32,12 +32,17 @@ class AuthController extends Controller
             return response()->json(['message' => self::NOT_REGISTERED], 404);
         }
 
-        $code = str_pad((string) random_int(0, 999999), 6, '0', STR_PAD_LEFT);
         $minutes = config('panel.app.code_minutes');
+        $review = $this->reviewCode($email);
+        $code = $review ?? str_pad((string) random_int(0, 999999), 6, '0', STR_PAD_LEFT);
         AppLoginCode::where('email', $email)->delete(); // solo vale el último código pedido
         AppLoginCode::create([
             'subscriber_id' => $subscriber->id, 'email' => $email, 'code_hash' => Hash::make($code), 'expires_at' => now()->addMinutes($minutes),
         ]);
+        if ($review !== null) {
+            // cuenta de revisión de Google Play: el código es fijo y no se envía correo
+            return response()->json(['message' => "Escribe el código de revisión. Vence en {$minutes} minutos.", 'minutes' => $minutes]);
+        }
         try {
             Mail::to($email)->send(new AppLoginCodeMail($code, $minutes));
         } catch (Throwable $e) {
@@ -102,6 +107,17 @@ class AuthController extends Controller
         $request->user()->currentAccessToken()->delete();
 
         return response()->json(null, 204);
+    }
+
+    /**
+     * Código fijo de la cuenta de revisión de Google Play (APP_REVIEW_EMAIL y APP_REVIEW_CODE), solo para ese correo.
+     */
+    private function reviewCode(string $email): ?string
+    {
+        $reviewEmail = Str::lower(trim((string) config('panel.app.review.email')));
+        $reviewCode = (string) config('panel.app.review.code');
+
+        return $reviewEmail !== '' && preg_match('/^\d{6}$/', $reviewCode) && hash_equals($reviewEmail, $email) ? $reviewCode : null;
     }
 
     private function issueToken(Subscriber $subscriber, ?string $device): JsonResponse
