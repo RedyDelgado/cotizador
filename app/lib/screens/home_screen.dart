@@ -4,7 +4,6 @@ import '../api.dart';
 import '../background.dart';
 import '../favorites.dart';
 import '../push.dart';
-import '../config.dart';
 import '../models.dart';
 import '../theme.dart';
 import '../widgets.dart';
@@ -180,7 +179,7 @@ class _StatusBanner extends StatelessWidget {
         ),
       'paused' => (s.error, 'Tu servicio está en pausa'),
       'expired' => (s.error, 'Tu servicio venció el ${fechaLarga(account.paidUntil!)}'),
-      _ => (s.error, 'Aún no tienes un pago registrado'),
+      _ => (s.error, 'Tu servicio aún no está activo'),
     };
     final g = feed?.generatedAt;
     return Container(
@@ -300,19 +299,12 @@ class _Inactive extends StatelessWidget {
       Text(message, textAlign: TextAlign.center, style: t.textTheme.titleMedium),
       const SizedBox(height: 12),
       if (account.status != 'paused')
-        Text(
-          'La suscripción cuesta ${account.currency} ${account.price} por ${account.daysPerPayment} días (Yape, Plin o transferencia). '
-          'Apenas registremos tu pago verás aquí tus resultados.',
+        const Text(
+          'Apenas tu servicio esté activo verás aquí tus resultados.',
           textAlign: TextAlign.center,
         ),
       const SizedBox(height: 20),
-      if (Config.whatsapp.isNotEmpty)
-        FilledButton.icon(
-          onPressed: () => openUrl(context, 'https://wa.me/${Config.whatsapp}?text=${Uri.encodeComponent('Hola, quiero renovar mi servicio de NEOESTADO')}'),
-          icon: const Icon(Icons.chat_outlined),
-          label: const Text('Renovar por WhatsApp'),
-        ),
-      TextButton(onPressed: onRetry, child: const Text('Ya pagué, volver a revisar')),
+      FilledButton.tonal(onPressed: onRetry, child: const Text('Volver a revisar')),
     ]);
   }
 }
