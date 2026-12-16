@@ -14,3 +14,4 @@ deploy/vps/.env.respaldo
 # Recolector en la PC del administrador (credenciales del panel, estado propio)
 recolector.env
 /recolector-data/
+perfiles.ini.viejo
