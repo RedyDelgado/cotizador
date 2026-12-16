@@ -324,9 +324,9 @@ Ninguna actualiza el estado ni envía correos.
 Copia la carpeta al servidor (sin `.env` si no quieres que viaje) y ejecuta el instalador:
 
 ```bash
-scp -r Cotizador usuario@vps:/tmp/cotizador
+scp -r neoestado usuario@vps:/tmp/neoestado
 ssh usuario@vps
-sudo bash /tmp/cotizador/install.sh
+sudo bash /tmp/neoestado/install.sh
 sudo nano /opt/cotizaciones-uniq/.env      # si avisó que falta completarlo
 ```
 

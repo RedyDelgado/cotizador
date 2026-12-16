@@ -227,11 +227,11 @@ El VPS ya tiene el **bot** (instalado con `install.sh`). El **panel** va en su p
 contenedores, red y volúmenes con prefijo `neoestado-`, y solo publica el puerto **8443**.
 
 ```bash
-cd /root/cotizador && git pull
+cd /root/neoestado && git pull
 cd deploy/vps
 bash preparar.sh               # pide tu correo y contraseña del panel y el token de Telegram
 docker compose up -d --build   # levanta el panel (la primera vez tarda unos minutos)
-bash /root/cotizador/install.sh   # actualiza el bot y activa el envío inmediato tras cada pago
+bash /root/neoestado/install.sh   # actualiza el bot y activa el envío inmediato tras cada pago
 ```
 
 Entra a **`https://IP_DEL_VPS:8443`**:
@@ -264,7 +264,7 @@ que hay que buscar, y un **script de navegador** lo rellena por ti:
 **Instalar (una vez, en el navegador donde abres los enlaces):**
 
 1. Instala la extensión **Tampermonkey** (Chrome, Edge, Firefox) o **Violentmonkey**.
-2. Abre <https://raw.githubusercontent.com/RedyDelgado/cotizador/main/userscripts/neoestado.user.js> y pulsa **Instalar**.
+2. Abre <https://raw.githubusercontent.com/RedyDelgado/neoestado/main/userscripts/neoestado.user.js> y pulsa **Instalar**.
 
 **En el celular**, Chrome de Android no admite extensiones. Tienes estas opciones:
 

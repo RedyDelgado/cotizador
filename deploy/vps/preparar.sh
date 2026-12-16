@@ -95,6 +95,6 @@ cat <<EOF
 
 Siguiente:
   docker compose up -d --build                 # levanta el panel (la primera vez tarda unos minutos)
-  bash /root/cotizador/install.sh              # agrega al bot el envío inmediato tras cada pago
+  bash /root/neoestado/install.sh              # agrega al bot el envío inmediato tras cada pago
 Luego entra a  https://${PANEL_HOST}:8443  (el navegador avisará del certificado: Avanzado → Continuar).
 EOF

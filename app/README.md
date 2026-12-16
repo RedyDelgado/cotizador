@@ -14,7 +14,7 @@ Entorno ya instalado en `D:\dev` (Flutter, JDK 17, Android SDK):
 
 ```powershell
 $env:JAVA_HOME = 'D:\dev\jdk17'; $env:Path = "D:\dev\flutter\bin;$env:JAVA_HOME\bin;$env:Path"
-cd D:\Proyectos-GitHub\cotizador\app
+cd D:\Proyectos-GitHub\neoestado\app
 flutter build apk --release --dart-define=API_URL=https://TU_DOMINIO_O_IP:8443 --dart-define=WHATSAPP=51999999999
 ```
 

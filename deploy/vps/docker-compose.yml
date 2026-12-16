@@ -1,6 +1,6 @@
 # Panel de NEOESTADO en el VPS, aparte de cualquier otro proyecto (nombres, red y volúmenes con prefijo neoestado-).
 #
-#   cd /root/cotizador/deploy/vps
+#   cd /root/neoestado/deploy/vps
 #   bash preparar.sh              # una vez: crea .env con las claves (no se sube a GitHub)
 #   docker compose up -d --build  # levanta el panel
 #

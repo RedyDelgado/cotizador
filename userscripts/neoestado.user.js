@@ -1,6 +1,6 @@
 // ==UserScript==
 // @name         NEOESTADO · rellena SERVIR y SEACE
-// @namespace    https://github.com/RedyDelgado/cotizador
+// @namespace    https://github.com/RedyDelgado/neoestado
 // @version      1.0.0
 // @description  Al abrir un enlace de NEOESTADO, rellena el buscador de SERVIR (y lo ejecuta) o el de SEACE 3.0 (tú pulsas Buscar: tiene captcha).
 // @author       NEOESTADO
@@ -8,8 +8,8 @@
 // @match        https://prod2.seace.gob.pe/seacebus-uiwd-pub/buscadorPublico/buscadorPublico.xhtml*
 // @run-at       document-idle
 // @grant        none
-// @downloadURL  https://raw.githubusercontent.com/RedyDelgado/cotizador/main/userscripts/neoestado.user.js
-// @updateURL    https://raw.githubusercontent.com/RedyDelgado/cotizador/main/userscripts/neoestado.user.js
+// @downloadURL  https://raw.githubusercontent.com/RedyDelgado/neoestado/main/userscripts/neoestado.user.js
+// @updateURL    https://raw.githubusercontent.com/RedyDelgado/neoestado/main/userscripts/neoestado.user.js
 // ==/UserScript==
 
 /*
